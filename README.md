@@ -17,12 +17,20 @@ to the toy over Bluetooth.
 
 - Bluetooth runs **phone-to-toy, entirely in the browser** (Web Bluetooth). The
   server never touches Bluetooth.
-- A **simple view** for everyday use: connect, record, pick the slot, send and
-  toggle the heart light.
-- An **advanced view** (`/#advanced`) with a message library on the server:
+- A **simple view** for everyday use: connect, record and send the message to
+  the slot the paw plays (the heart then blinks to announce it), or name it and
+  save it in the message library for later. Messages can also be recorded
+  without the toy nearby, e.g. by family far away. The heart light and the
+  volume (in percent) are one tap away.
+- An **advanced view** (`/#advanced`) with the message library on the server:
   record messages or add audio files in any format, listen to, download or
   delete them, upload any of them to any slot, play slots, control the heart
   light and volume, and watch a log (resizable, at the bottom of the screen).
+- A **paw game** (advanced view): in game mode the paws step through all five
+  slots, the play paw forwards and the other paw backwards.
+- Uploads are paced like the original app and retry failed writes, which
+  helps when the phone's Bluetooth radio is busy.
+- The volume is remembered between visits and shared by both views.
 - Switching between the views keeps the toy connected and both share the log.
 - Colours follow the phone's light/dark setting.
 - A multi-platform Docker image (`linux/amd64`, `linux/arm64`) that runs on a
@@ -30,7 +38,7 @@ to the toy over Bluetooth.
 
 | Simple view | Advanced view |
 | --- | --- |
-| ![Simple view: record button, slot picker and heart light toggles](docs/screenshot-simple.png) | ![Advanced view: message library, upload, toy controls and log](docs/screenshot-advanced.png) |
+| ![Simple view: record button, heart light toggles and volume](docs/screenshot-simple.png) | ![Advanced view: message library, upload, toy controls, paw game and log](docs/screenshot-advanced.png) |
 
 ## Quick start
 
@@ -57,8 +65,7 @@ Then on the phone:
    available in Firefox or Safari.
 2. Open `https://192.168.1.10:1234` and accept the certificate warning once.
 3. Tap the round button and select the toy.
-4. Record a message, choose the slot the paw plays (slot 2 by default) and
-   send it. Then press the paw.
+4. Record a message and send it. When the heart blinks, press the paw.
 
 Image tags: `<major>.<minor>.<patch>` for each release, `<major>.<minor>` and
 `<major>` for the latest release of that line, and `latest`.
@@ -239,36 +246,76 @@ Device name prefix: `CloudPets`. Service and characteristics:
 | `led` | `...-0007-...` | heart LED (write) |
 | `volume` | `...-0008-...` | volume (write/read) |
 
-States: `1 IDLE`, `3 AUDIO_UPLOAD`, `5 PLAYBACK`, `7 AUDIO_DOWNLOAD`,
-`9 BUFFER_PRIME`.
+Most of the details below were confirmed against the original CloudPets
+Android app (version 2.3.3).
+
+States:
+
+| Value | State |
+| ------- | ------- |
+| `0` | invalid |
+| `1` | idle |
+| `2` | recording (toy microphone) |
+| `3` | audio upload |
+| `4` | unplayed recording |
+| `5` | playback |
+| `6` | audio streaming |
+| `7` | audio download |
+| `8` | getting the recording length |
+| `9` | buffer prime (ready for upload data) |
+| `10`-`14` | factory test modes |
+| `15` | security key check failed |
+| `16` | initialising |
+| `17` | getting a return value |
+| `18` | game mode: record paw pressed |
+| `19` | game mode: play paw pressed |
 
 `cmd` opcodes:
 
 | Bytes | Action |
 | ------- | -------- |
-| `[0, slot, 0,1,...,15]` | start upload to `slot` (18 bytes) |
+| `[0, slot, 0,1,...,15]` | start upload to upload byte `slot` (18 bytes) |
 | `[1]` | finish upload |
 | `[2]` | start download |
 | `[8, 1, N]` | play slot N (`N = 0` stops) |
 | `[8, 2]` | record from the microphone to slot 1 |
+| `[11, on]` | game mode on (`1`) or off (`0`) |
+| `[12, loops, ms]` | play slot 2 `loops` times, `ms` = clip length (both u16 LE) |
 
-`led`: `[mode, ms_lo, ms_hi, 100, 0]` (mode 0 off / 1 on / 2 blink). The app
-uses 1000 ms for the slow blink and 250 ms for the fast blink.
-`volume`: `[0, level]` (0-255).
+`led`: `[mode, ms_lo, ms_hi, 100, 0]` (mode 0 off / 1 on / 2 blink). The
+original app blinked every 500 ms to announce a new message; this app uses
+1000 ms for the slow blink and 250 ms for the fast blink.
+`volume`: `[0, level]` (0-255; the original app mapped the phone's media
+volume onto the whole range). `config`: the setup string (model and setup
+date); the original app wrote it during setup.
 
-Upload sequence: write the start command, wait for `BUFFER_PRIME`, then stream
-`audio_send` in chunks of at most 20 bytes bounded by the buffer space the toy
-grants via `data_req` notifications (requested bytes in little-endian bytes
-0-1), then write `[1]`.
+Upload sequence: stop any loop (`[12, 1, 0, 1, 0]`), write the start command,
+wait for `BUFFER_PRIME`, then stream `audio_send` in chunks of at most 20 bytes
+bounded by the buffer space the toy grants via `data_req` notifications
+(requested bytes in little-endian bytes 0-1), then write `[1]` and set the game
+mode. The original app wrote the chunks at least 14 ms apart, without response
+except for every 128th and the last one, and retried busy writes.
 
-Slot numbering: the upload byte is **one less** than the slot number used by
-`[8, 1, N]` and by the paw. The paw plays slot 2 (upload byte 1). The app
-handles this conversion.
+Slots: the upload byte is **one less** than the slot number used by
+`[8, 1, N]`. The app handles this conversion. How the original app used them:
+
+| Slot | Upload byte | Use |
+| ------ | ------------- | ----- |
+| 1 | 0 | streaming (plays while uploading); the toy's microphone records here |
+| 2 | 1 | messages and lullabies; **the paw plays this slot** |
+| 3-5 | 2-4 | game sounds, played by the app |
+
+Game mode: the paws no longer play or record; the toy reports a press as state
+`18` (record paw) or `19` (play paw) and the app decides what to play. The
+original app used it for games and for turning story pages, and turned it off
+after sending a message.
 
 ## Credits
 
 - [`pdjstone/cloudpets-web-bluetooth`](https://github.com/pdjstone/cloudpets-web-bluetooth)
   (MIT) for the original Web Bluetooth demo and the device protocol.
+- The original CloudPets Android app by Spiral Toys, whose decompiled code
+  documented game mode, looped playback, the slot usage and the upload pacing.
 - [`libg722_1`](https://github.com/timando/g722_1), Steve Underwood's G.722.1
   codec, which is cloned and compiled into the image at build time. See its
   `COPYING` file for the notice about the G.722.1 patents.

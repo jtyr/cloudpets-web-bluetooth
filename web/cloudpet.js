@@ -7,7 +7,10 @@
 //
 // Events: log {msg, level}, connecting {active}, connected, disconnected,
 // state {state, name}, playing {slot}, led {mode}, upload {active},
-// progress {done, total}.
+// progress {done, total}, volume {level}, gamemode {on},
+// paw {button: 'play'|'record'} (only in game mode).
+//
+// The protocol details follow the original CloudPets Android app (2.3.3).
 'use strict';
 
 const CLOUDPET_SERVICE = 'aaddf75d-a95a-0000-0000-3ca499b74009';
@@ -21,8 +24,20 @@ const CLOUDPET_UUID = {
   led:        'aaddf75d-a95a-0000-0007-3ca499b74009',
   volume:     'aaddf75d-a95a-0000-0008-3ca499b74009',
 };
-const CLOUDPET_STATE = { IDLE: 1, AUDIO_UPLOAD: 3, PLAYBACK: 5, AUDIO_DOWNLOAD: 7, BUFFER_PRIME: 9 };
-const CLOUDPET_STATE_NAME = { 1: 'IDLE', 3: 'AUDIO_UPLOAD', 5: 'PLAYBACK', 7: 'AUDIO_DOWNLOAD', 9: 'BUFFER_PRIME' };
+const CLOUDPET_STATE = {
+  IDLE: 1, AUDIO_UPLOAD: 3, PLAYBACK: 5, AUDIO_DOWNLOAD: 7, BUFFER_PRIME: 9,
+  GAME_RECORD_PAW: 18, GAME_PLAY_PAW: 19,
+};
+const CLOUDPET_STATE_NAME = {
+  0: 'INVALID', 1: 'IDLE', 2: 'AUDIO_RECORD', 3: 'AUDIO_UPLOAD', 4: 'UNPLAYED_RECORDING',
+  5: 'PLAYBACK', 6: 'AUDIO_STREAMING', 7: 'AUDIO_DOWNLOAD', 8: 'AUDIO_GET_RECORD_LENGTH',
+  9: 'BUFFER_PRIME', 10: 'TEST_STARTUP', 11: 'TEST_RECORD', 12: 'TEST_RECORD_END',
+  13: 'TEST_IDLE', 14: 'TEST_PLAYBACK', 15: 'SECURITY_KEY_FAILED', 16: 'INITIALIZE',
+  17: 'AUDIO_GET_RETURN_VALUE', 18: 'GAME_RECORD_PAW_PRESSED', 19: 'GAME_PLAY_PAW_PRESSED',
+};
+// `cmd` opcodes beyond upload (0/1), download (2) and play/record (8, ...).
+const CMD_GAME_MODE = 11;      // [11, 0|1]: in game mode the paws only report presses
+const CMD_LOOP_PLAYBACK = 12;  // [12, loops u16le, length_ms u16le]; 1 loop of 1 ms stops a loop
 
 // Heart LED commands: [mode, period_lo, period_hi, 100, 0]; mode 0 off, 1 on, 2 blink.
 function ledCommand(mode, periodMs = 0) {
@@ -37,6 +52,13 @@ const CLOUDPET_LED = {
 
 // Abort an upload when the toy stops asking for data for this long.
 const UPLOAD_IDLE_TIMEOUT_MS = 15000;
+// Upload pacing of the original app: at least 14 ms between chunk writes and
+// a confirmed write every 128 chunks (the others go without response). A
+// failed write (e.g. the radio is busy with Bluetooth headphones) is retried.
+const UPLOAD_MIN_GAP_MS = 14;
+const UPLOAD_CONFIRM_EVERY = 128;
+const WRITE_RETRIES = 5;
+const WRITE_RETRY_DELAY_MS = 150;
 // After a play command: give up waiting for PLAYBACK (e.g. an empty slot)
 // after this long, and never consider the toy busy for longer than the max.
 const PLAY_START_TIMEOUT_MS = 2500;
@@ -56,6 +78,8 @@ class CloudPet extends EventTarget {
     this._playTimers = [];
     this.state = 0;
     this.ledMode = 'off';
+    this.gameMode = false;
+    this.volume = 100;
     this._waiters = {};
     this._up = null;
     this._byUuid = {};
@@ -104,7 +128,10 @@ class CloudPet extends EventTarget {
     await this.chars.data_req.startNotifications();
     try { this._onState(await this.chars.state.readValue(), true); } catch (e) { /* optional */ }
     this.ledMode = 'off';
+    this.gameMode = false;
     this.connected = true;
+    // A game may have left the toy in game mode, where the paws do nothing.
+    try { await this._write('cmd', [CMD_GAME_MODE, 0]); } catch (e) { /* older firmware */ }
     this._log('Connected ✓', 'ok');
     this._emit('connected');
   }
@@ -117,6 +144,7 @@ class CloudPet extends EventTarget {
     const was = this.connected;
     this.connected = false;
     this.state = 0;
+    if (this.gameMode) { this.gameMode = false; this._emit('gamemode', { on: false }); }
     this._setPlaying(0);
     this._finishUpload(new Error('toy disconnected'));
     if (was) { this._log('Disconnected', 'warn'); this._emit('disconnected'); }
@@ -125,12 +153,15 @@ class CloudPet extends EventTarget {
   _onState(value, initial = false) {
     const s = value.getUint8(0);
     this.state = s;
-    if (this.playing && s === CLOUDPET_STATE.PLAYBACK) this._playSeen = true;
+    const paw = s === CLOUDPET_STATE.GAME_PLAY_PAW ? 'play' : s === CLOUDPET_STATE.GAME_RECORD_PAW ? 'record' : '';
+    // In game mode a playback can be reported as the paw state, not PLAYBACK.
+    if (this.playing && (s === CLOUDPET_STATE.PLAYBACK || (paw && this._playSent))) this._playSeen = true;
     else if (this.playing && this._playSeen && s === CLOUDPET_STATE.IDLE) this._setPlaying(0, true);
     if (!initial) this._log('state → ' + (CLOUDPET_STATE_NAME[s] || s));
     this._emit('state', { state: s, name: CLOUDPET_STATE_NAME[s] || String(s) });
     const fns = this._waiters[s];
     if (fns) { delete this._waiters[s]; fns.forEach(f => f()); }
+    if (paw && !initial && this.gameMode) this._emit('paw', { button: paw });
   }
 
   waitForState(s, timeoutMs = 10000) {
@@ -152,6 +183,20 @@ class CloudPet extends EventTarget {
     await this.chars[name].writeValue(new Uint8Array(bytes));
   }
 
+  // Write with retries: a busy radio makes single writes fail now and then.
+  async _writeRetry(char, chunk, confirm) {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        if (confirm || !char.writeValueWithoutResponse) await char.writeValue(chunk);
+        else await char.writeValueWithoutResponse(chunk);
+        return;
+      } catch (e) {
+        if (!this.connected || attempt >= WRITE_RETRIES) throw e;
+        await sleep(WRITE_RETRY_DELAY_MS * (attempt + 1));
+      }
+    }
+  }
+
   // Upload a CloudPets .au file. playSlot is the slot number the Play buttons
   // use (1-5); the toy's upload byte is one less.
   upload(bytes, playSlot) {
@@ -167,7 +212,9 @@ class CloudPet extends EventTarget {
       this._emit('upload', { active: true });
       this._emit('progress', { done: 0, total: bytes.length });
       this._log(`Uploading ${bytes.length} bytes → slot ${playSlot} (byte ${playSlot - 1})`);
-      this._write('cmd', [0, playSlot - 1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15])
+      // Like the original app: stop any looped playback first.
+      this._write('cmd', [CMD_LOOP_PLAYBACK, 1, 0, 1, 0]).catch(() => {})
+        .then(() => this._write('cmd', [0, playSlot - 1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]))
         .then(() => this.waitForState(CLOUDPET_STATE.BUFFER_PRIME))
         .then(() => this._pump())
         .catch(e => this._finishUpload(e));
@@ -198,16 +245,22 @@ class CloudPet extends EventTarget {
       while (this._up === up && up.credit > 0 && up.pos < up.data.length) {
         const len = Math.min(20, up.data.length - up.pos, up.credit);
         const chunk = up.data.slice(up.pos, up.pos + len);
+        const last = up.pos + len >= up.data.length;
+        up.writes = (up.writes || 0) + 1;
+        const t0 = performance.now();
+        await this._writeRetry(this.chars.audio_send, chunk, last || up.writes % UPLOAD_CONFIRM_EVERY === 0);
         up.pos += len;
         up.credit -= len;
-        await this.chars.audio_send.writeValue(chunk);
         this._kickTimer(up);
         this._emit('progress', { done: up.pos, total: up.data.length });
-        await sleep(8);
+        const wait = UPLOAD_MIN_GAP_MS - (performance.now() - t0);
+        if (wait > 0) await sleep(wait);
       }
       if (this._up === up && up.pos >= up.data.length) {
         await this._write('cmd', [1]);   // finish upload
         this._log('Upload complete ✓', 'ok');
+        // Leave game mode as chosen on this page (the original app turned it off).
+        await this._write('cmd', [CMD_GAME_MODE, this.gameMode ? 1 : 0]).catch(() => {});
         this._finishUpload(null);
       }
     } catch (e) {
@@ -230,9 +283,12 @@ class CloudPet extends EventTarget {
   // Play a slot (1-5) or stop (0). While playing, `playing` holds the slot
   // until the toy reports IDLE again or playback is stopped.
   async play(slot) {
-    await this._write('cmd', [8, 1, slot]);
+    this._playSent = false;
+    this._setPlaying(slot);   // before the write, so a quick state change is not missed
+    try { await this._write('cmd', [8, 1, slot]); }
+    catch (e) { this._setPlaying(0); throw e; }
+    this._playSent = true;
     this._log(slot ? 'play slot ' + slot : 'stop');
-    this._setPlaying(slot);
   }
 
   _setPlaying(slot, quiet = false) {
@@ -256,7 +312,19 @@ class CloudPet extends EventTarget {
     this._log('heart ' + mode);
     this._emit('led', { mode });
   }
-  async setVolume(level) { await this._write('volume', [0, level]); }
+  async setVolume(level) {
+    level = Math.max(0, Math.min(255, Math.round(level)));
+    await this._write('volume', [0, level]);
+    this.volume = level;
+    this._log('volume ' + level);
+    this._emit('volume', { level });
+  }
+  async setGameMode(on) {
+    await this._write('cmd', [CMD_GAME_MODE, on ? 1 : 0]);
+    this.gameMode = !!on;
+    this._log('game mode ' + (on ? 'on: the paws now report presses' : 'off'));
+    this._emit('gamemode', { on: this.gameMode });
+  }
   async getVolume() { return (await this.chars.volume.readValue()).getUint8(1); }
 }
 

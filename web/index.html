@@ -32,7 +32,7 @@
   #simple {
     --bg: linear-gradient(160deg, #ffe9f3 0%, #e9f0ff 100%);
     --fg: #33304a; --muted: #6b6785; --link: #9a96b0;
-    --ghost: #b9b6cc; --chip: rgba(255,255,255,.75); --chip-fg: #6b6785;
+    --ghost: #b9b6cc; --chip: rgba(255,255,255,.75); --chip-fg: #6b6785; --chip-border: rgba(107,103,133,.25);
   }
   #advanced {
     --bg: #f4f5f7; --fg: #1f2328; --muted: #5f6670; --card: #fff; --border: #dde1e6;
@@ -44,7 +44,7 @@
     #simple {
       --bg: linear-gradient(160deg, #2b1d35 0%, #151a2e 100%);
       --fg: #ece9f7; --muted: #b3aecb; --link: #8a85a3;
-      --ghost: #4a4660; --chip: rgba(255,255,255,.1); --chip-fg: #d6d2e8;
+      --ghost: #4a4660; --chip: rgba(255,255,255,.1); --chip-fg: #d6d2e8; --chip-border: rgba(255,255,255,.18);
     }
     #advanced {
       --bg: #14161a; --fg: #e8eaed; --muted: #9aa0a6; --card: #1e2228; --border: #2c3139;
@@ -89,8 +89,15 @@
   #simple .send    { background: #2bb673; }
   #simple .ghost   { background: var(--ghost); font-size: 1rem; padding: 12px 20px; }
   #simple .timer { font-size: 2.2rem; font-weight: 800; color: #e03b6b; font-variant-numeric: tabular-nums; }
-  #simple .slot { font-size: .95rem; color: var(--muted); }
-  #simple .slot select { font-size: 1rem; padding: 6px 10px; border-radius: 8px; }
+  #simple .saverow { display: flex; gap: 8px; width: min(300px, 88vw); }
+  #simple .saverow input {
+    flex: 1; min-width: 0; font: inherit; font-size: 1rem; padding: 10px 14px; border-radius: 999px;
+    border: 1px solid var(--chip-border); background: var(--chip); color: var(--fg);
+  }
+  #simple .saverow button { padding: 10px 16px; font-size: 1rem; background: #6c8cff; flex: 0 0 auto; }
+  #simple .volume { display: flex; gap: 8px; align-items: center; justify-content: center; color: var(--muted); font-size: .95rem; }
+  #simple .volume input { width: min(180px, 45vw); accent-color: #ff5d8f; }
+  #simple .volume output { min-width: 3.2em; text-align: left; font-variant-numeric: tabular-nums; }
   #simple .heart { display: flex; gap: 6px; align-items: center; justify-content: center; flex-wrap: wrap; }
   #simple .heart span { color: var(--muted); font-size: .95rem; margin-right: 2px; }
   #simple .chip {
@@ -195,27 +202,22 @@
   <main>
     <!-- Step 1: connect -->
     <button id="s-connect" class="big connect" onclick="Simple.connect()">Tap to connect to your toy</button>
+    <button id="s-later" class="ghost" onclick="Simple.recordLater()">🎤 Record now, send later</button>
 
     <!-- Step 2: record -->
     <div id="s-recstep" class="step hidden">
       <div class="timer hidden" id="s-timer">0:00</div>
       <button id="s-recbtn" class="big record" onclick="Simple.toggleRecord()">🎤<br>Record</button>
-      <label class="slot">
-        Paw plays slot
-        <select id="s-slot">
-          <option value="1">1</option>
-          <option value="2" selected>2</option>
-          <option value="3">3</option>
-          <option value="4">4</option>
-          <option value="5">5</option>
-        </select>
-      </label>
     </div>
 
-    <!-- Step 3: review + send -->
+    <!-- Step 3: review, then send to the toy or save on the server -->
     <div id="s-sendstep" class="step hidden">
       <audio id="s-preview" controls></audio>
       <button id="s-sendbtn" class="send" onclick="Simple.send()">Send to your toy 🧸</button>
+      <div class="saverow">
+        <input type="text" id="s-name" placeholder="Name to save it" autocomplete="off" maxlength="64">
+        <button id="s-savebtn" onclick="Simple.save()">💾 Save</button>
+      </div>
       <button class="ghost" onclick="Simple.again()">↺ Record again</button>
     </div>
 
@@ -227,6 +229,12 @@
     <button class="chip" data-led="on">❤️ On</button>
     <button class="chip blink" data-led="slow" style="--rate:2s">Slow blink</button>
     <button class="chip blink" data-led="fast" style="--rate:.5s">Fast blink</button>
+  </div>
+  <div id="s-volume" class="volume hidden">
+    <span>🔈 Volume</span>
+    <input type="range" id="s-vol" min="0" max="100" step="5" value="39"
+           oninput="Simple.volumeInput()" onchange="Simple.volumeChange()">
+    <output id="s-volval">39 %</output>
   </div>
 
 </div>
@@ -297,6 +305,11 @@
           <button class="danger needconn" onclick="Adv.play(0)">■ Stop</button>
           <button class="needidle" onclick="Adv.recordMic()">● Toy mic → slot 1</button>
         </div>
+        <h3>Paw game</h3>
+        <div class="row">
+          <button id="a-gamebtn" class="needconn" aria-pressed="false" onclick="Adv.toggleGameMode()">🐾 Paws step through the slots</button>
+        </div>
+        <div class="hint">In game mode the play paw plays the next slot and the other paw the previous one. It works while this page stays open (the screen is kept on).</div>
         <h3>Heart</h3>
         <div id="a-heart" class="row">
           <button data-led="on">❤️ On</button>
@@ -306,7 +319,7 @@
         <h3>Volume: <span id="a-volval">100</span></h3>
         <input type="range" id="a-volume" class="needconn" min="0" max="255" value="100"
                oninput="document.getElementById('a-volval').textContent = this.value"
-               onchange="Adv.setVolume(parseInt(this.value, 10))">
+               onchange="App.setVolume(parseInt(this.value, 10))">
       </div>
     </div>
   </main>

@@ -94,7 +94,9 @@ const Adv = (() => {
 
   async function uploadBytes(bytes) {
     try { await pet.upload(bytes, parseInt($('slot').value, 10)); }
-    catch (e) { /* already logged */ }
+    catch (e) {
+      if (pet.connected) log('Tip: keep the toy close and pause any Bluetooth headphones, then try again.', 'warn');
+    }
   }
 
   /* ---------- server files ---------- */
@@ -268,7 +270,9 @@ const Adv = (() => {
   /* ---------- toy ---------- */
   function play(slot) { pet.play(slot).catch(e => log('Play failed: ' + e.message, 'err')); }
   function recordMic() { pet.recordMic().catch(e => log('Record failed: ' + e.message, 'err')); }
-  function setVolume(v) { pet.setVolume(v).catch(e => log('Volume failed: ' + e.message, 'err')); }
+  function toggleGameMode() { App.setGameMode(!pet.gameMode); }
+  function renderVolume() { $('volume').value = pet.volume; $('volval').textContent = String(pet.volume); }
+  function renderGameMode() { $('gamebtn').setAttribute('aria-pressed', String(pet.connected && pet.gameMode)); }
 
   /* ---------- wiring (the script is loaded after its markup) ---------- */
   App.logs.forEach(renderLogEntry);
@@ -279,18 +283,21 @@ const Adv = (() => {
   });
   pet.addEventListener('state', e => { $('state').textContent = e.detail.name; refresh(); });
   pet.addEventListener('playing', refresh);
-  pet.addEventListener('connected', () => { $('volume').value = 100; $('volval').textContent = '100'; refresh(); });
-  pet.addEventListener('disconnected', refresh);
+  pet.addEventListener('connected', refresh);
+  pet.addEventListener('disconnected', () => { renderGameMode(); refresh(); });
+  pet.addEventListener('volume', renderVolume);
+  pet.addEventListener('gamemode', renderGameMode);
   pet.addEventListener('connecting', refresh);
   pet.addEventListener('upload', e => { show('prog', e.detail.active); refresh(); });
   pet.addEventListener('progress', e => { $('prog').max = e.detail.total; $('prog').value = e.detail.done; });
   bindHeartToggles($('heart'), pet);
   initLogResize();
+  renderVolume();
   refresh();
 
   return {
     toggleConnect, playSelected, uploadSelected, downloadSelected, deleteSelected, addFile,
-    toggleRecord, saveRecording, discardRecording, play, recordMic, setVolume, clearLog,
+    toggleRecord, saveRecording, discardRecording, play, recordMic, toggleGameMode, clearLog,
     pickFile: () => $('file').click(),
   };
 })();
