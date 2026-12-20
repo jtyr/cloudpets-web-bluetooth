@@ -1,0 +1,5 @@
+ignored:
+  # Pinning Debian package versions breaks the build as soon as the mirror drops
+  # the old version; the base image is pinned by digest and kept up to date by
+  # Dependabot instead.
+  - DL3008
