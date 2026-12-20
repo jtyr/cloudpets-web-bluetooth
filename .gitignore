@@ -1,0 +1,21 @@
+# Encoder build output (see scripts/build.sh)
+out/
+
+# Codec library cloned at build time (see scripts/build.sh)
+third_party/
+
+# Generated TLS certificates
+.certs/
+
+# Stored messages
+data/
+
+# Local audio files
+*.au
+*.wav
+
+# Local Task settings
+.env
+
+# Python bytecode
+__pycache__/
