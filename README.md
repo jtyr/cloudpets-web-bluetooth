@@ -28,6 +28,10 @@ to the toy over Bluetooth.
 - A multi-platform Docker image (`linux/amd64`, `linux/arm64`) that runs on a
   laptop, a Raspberry Pi or in Kubernetes.
 
+| Simple view | Advanced view |
+| --- | --- |
+| ![Simple view: record button, slot picker and heart light toggles](docs/screenshot-simple.png) | ![Advanced view: message library, upload, toy controls and log](docs/screenshot-advanced.png) |
+
 ## Quick start
 
 Run the image on a machine in the same Wi-Fi as the phone, replacing
@@ -166,11 +170,23 @@ the GitHub release and the multi-platform image in GHCR.
 | Symptom | Fix |
 | --------- | ----- |
 | Upload stalls or drops | Fresh batteries; keep the phone within about 1 m. |
+| Upload fails with Bluetooth headphones on | Pause the music or disconnect them (see below). |
 | Something failed in the simple view | Open the advanced view and check the log. |
 | Nothing plays from the chosen slot | Try the adjacent slot; the paw usually plays slot 2. |
 | `Web Bluetooth unavailable` | Use Chrome on Android, over the HTTPS URL. |
 | Cannot reach the page | Same Wi-Fi? Does the host firewall allow the port? |
 | Certificate warning again | The host address changed: update `CP_CERT_SAN`. |
+
+Other Bluetooth devices connected to the phone can break uploads, mainly
+headphones or speakers streaming audio. The phone has a single Bluetooth radio
+and shares its airtime between them: audio streaming takes most of it (even
+more with high-quality codecs such as LDAC or aptX HD) and gets priority so the
+sound doesn't stutter, while the toy only gets the time slots that are left. A
+connection needs little traffic so it usually works, but an upload is a long
+run of small writes (about 80 KB for a full slot) and the old, low-power radio
+of the toy copes badly with dropped slots. Pause the music or disconnect the
+headphones before uploading; playing slots and the heart light usually work
+either way.
 
 Limits: about 40 seconds per slot (toy memory) and 5 slots. The audio is a
 constant 16 kbit/s (about 2 KB/s, so about 80 KB per slot) and the BLE upload is
