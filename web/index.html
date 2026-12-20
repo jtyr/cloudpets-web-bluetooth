@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>CloudPets Messages</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { font-family: system-ui, -apple-system, sans-serif; }
+  body[data-view=simple] #advanced, body[data-view=advanced] #simple, body:not([data-view]) .view { display: none; }
+  .hidden { display: none !important; }
+
+  /* view switch: same place in both views */
+  .switch {
+    position: fixed; z-index: 10;
+    top: calc(10px + env(safe-area-inset-top)); right: calc(12px + env(safe-area-inset-right));
+    font-size: .85rem; font-weight: 600; text-decoration: none; white-space: nowrap;
+    padding: 7px 12px; border-radius: 999px;
+    color: var(--sw-fg); background: var(--sw-bg); border: 1px solid var(--sw-border);
+    -webkit-tap-highlight-color: transparent;
+  }
+  body[data-view=simple] .switch { --sw-fg: #6b6785; --sw-bg: rgba(255,255,255,.7); --sw-border: rgba(107,103,133,.2); }
+  body[data-view=advanced] .switch { --sw-fg: #1f2328; --sw-bg: #fff; --sw-border: #cfd4da; }
+  @media (prefers-color-scheme: dark) {
+    body[data-view=simple] .switch { --sw-fg: #d6d2e8; --sw-bg: rgba(255,255,255,.1); --sw-border: rgba(255,255,255,.15); }
+    body[data-view=advanced] .switch { --sw-fg: #e8eaed; --sw-bg: #2a2f37; --sw-border: #3c434d; }
+  }
+
+  /* ===================== palettes ===================== */
+  :root { color-scheme: light; }
+  #simple {
+    --bg: linear-gradient(160deg, #ffe9f3 0%, #e9f0ff 100%);
+    --fg: #33304a; --muted: #6b6785; --link: #9a96b0;
+    --ghost: #b9b6cc; --chip: rgba(255,255,255,.75); --chip-fg: #6b6785;
+  }
+  #advanced {
+    --bg: #f4f5f7; --fg: #1f2328; --muted: #5f6670; --card: #fff; --border: #dde1e6;
+    --btn: #f0f2f5; --btn-hover: #e5e8ec; --btn-border: #cfd4da; --sel: #dbe6ff;
+    --log-bg: #f7f8fa; --log-fg: #3a4048; --ok: #1a7f4b; --warn: #9a6700; --err: #c22f2f;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { color-scheme: dark; }
+    #simple {
+      --bg: linear-gradient(160deg, #2b1d35 0%, #151a2e 100%);
+      --fg: #ece9f7; --muted: #b3aecb; --link: #8a85a3;
+      --ghost: #4a4660; --chip: rgba(255,255,255,.1); --chip-fg: #d6d2e8;
+    }
+    #advanced {
+      --bg: #14161a; --fg: #e8eaed; --muted: #9aa0a6; --card: #1e2228; --border: #2c3139;
+      --btn: #2a2f37; --btn-hover: #333a44; --btn-border: #3c434d; --sel: #24344f;
+      --log-bg: #0d0f12; --log-fg: #b7c0ca; --ok: #7ee2a8; --warn: #f0c36b; --err: #f08a8a;
+    }
+  }
+
+  /* ===================== simple view ===================== */
+  #simple {
+    -webkit-tap-highlight-color: transparent;
+    background: var(--bg); color: var(--fg);
+    min-height: 100vh; min-height: 100dvh;
+    display: flex; flex-direction: column; align-items: center; text-align: center;
+    padding: calc(clamp(16px, 5dvh, 40px) + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));
+    gap: clamp(8px, 2dvh, 16px);
+    --big: min(220px, 30dvh, 70vw);
+  }
+  #simple header { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  #simple h1 { font-size: 1.6rem; margin: 0; }
+  #simple .teddy { font-size: clamp(2.6rem, 9dvh, 4rem); line-height: 1; filter: drop-shadow(0 6px 10px rgba(0,0,0,.12)); }
+  #simple .teddy.listening { animation: bob 1s ease-in-out infinite; }
+  @keyframes bob { 50% { transform: translateY(-8px); } }
+  #simple .say { font-size: 1.1rem; color: var(--muted); min-height: 1.4em; }
+  #simple main {
+    flex: 1; width: 100%; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 14px;
+  }
+  #simple .step { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+  #simple button {
+    font-family: inherit; border: none; border-radius: 999px; cursor: pointer;
+    font-weight: 800; color: #fff; padding: 18px 28px; font-size: 1.25rem;
+    box-shadow: 0 8px 18px rgba(0,0,0,.18); transition: transform .08s;
+  }
+  #simple button:active { transform: scale(.96); }
+  #simple button:disabled { opacity: .45; box-shadow: none; }
+  #simple .big { width: var(--big); height: var(--big); border-radius: 50%; font-size: 1.4rem; padding: 12px; }
+  #simple .connect { background: #6c8cff; }
+  #simple .record  { background: #ff5d8f; }
+  #simple .record.recording { background: #e03b6b; animation: pulse 1.1s ease-in-out infinite; }
+  @keyframes pulse { 50% { box-shadow: 0 0 0 18px rgba(224,59,107,.18); } }
+  #simple .send    { background: #2bb673; }
+  #simple .ghost   { background: var(--ghost); font-size: 1rem; padding: 12px 20px; }
+  #simple .timer { font-size: 2.2rem; font-weight: 800; color: #e03b6b; font-variant-numeric: tabular-nums; }
+  #simple .slot { font-size: .95rem; color: var(--muted); }
+  #simple .slot select { font-size: 1rem; padding: 6px 10px; border-radius: 8px; }
+  #simple .heart { display: flex; gap: 6px; align-items: center; justify-content: center; flex-wrap: wrap; }
+  #simple .heart span { color: var(--muted); font-size: .95rem; margin-right: 2px; }
+  #simple .chip {
+    background: var(--chip); color: var(--chip-fg); font-size: .85rem; font-weight: 700;
+    padding: 8px 11px; box-shadow: 0 2px 6px rgba(0,0,0,.08);
+  }
+  #simple .chip[aria-pressed=true] { background: #ff5d8f; color: #fff; }
+  #simple .chip.blink[aria-pressed=true] { animation: blink var(--rate) ease-in-out infinite; }
+  @keyframes blink { 50% { background: #b8395f; } }
+  #simple progress { width: 240px; height: 16px; }
+  #simple audio { width: min(280px, 85vw); }
+
+  /* ===================== advanced view ===================== */
+  #advanced {
+    background: var(--bg); color: var(--fg);
+    display: flex; flex-direction: column; height: 100vh; height: 100dvh;
+  }
+  #advanced .wrap { width: 100%; max-width: 720px; margin-inline: auto; padding-inline: 14px; }
+  #advanced main { flex: 1; min-height: 0; overflow-y: auto; }
+  #advanced .top {
+    flex: 0 0 auto; display: flex; align-items: center;
+    min-height: calc(52px + env(safe-area-inset-top)); padding-top: env(safe-area-inset-top);
+    padding-right: 120px;   /* room for the view switch */
+  }
+  #advanced .top h1 { font-size: 1.15rem; margin: 0; white-space: nowrap; }
+  #advanced .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-bottom: 12px; }
+  #advanced .card h2 { font-size: .8rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 0 0 10px; }
+  #advanced .card h3 { font-size: .85rem; color: var(--muted); font-weight: 500; margin: 14px 0 6px; }
+  #advanced button {
+    font: inherit; font-size: 1rem; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--btn-border);
+    background: var(--btn); color: var(--fg); cursor: pointer; min-height: 44px;
+  }
+  #advanced button:hover:not(:disabled) { background: var(--btn-hover); }
+  #advanced button:disabled { opacity: .4; cursor: not-allowed; }
+  #advanced button.primary { background: #3b6ef0; border-color: #3b6ef0; color: #fff; font-weight: 600; }
+  #advanced button.danger { background: #b23b3b; border-color: #b23b3b; color: #fff; }
+  #advanced button.small { font-size: .8rem; padding: 4px 10px; min-height: 0; }
+  #advanced button[aria-pressed=true] { background: #e0457b; border-color: #e0457b; color: #fff; }
+  #advanced button.rec { background: #e0457b; border-color: #e0457b; color: #fff; font-weight: 600; }
+  #advanced button.rec.recording { animation: recpulse 1.1s ease-in-out infinite; }
+  @keyframes recpulse { 50% { box-shadow: 0 0 0 8px rgba(224,69,123,.25); } }
+  #advanced .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  #advanced .row > button, #advanced .row > input[type=text] { flex: 1 1 auto; }
+  #advanced .row > button.icon { flex: 0 0 auto; min-width: 48px; }
+  #advanced .actions { display: grid; grid-template-columns: 1fr 48px 48px; gap: 8px; }
+  #advanced .actions button { padding-inline: 6px; min-width: 0; }
+  #advanced .uploadrow { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+  #advanced .uploadrow label { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+  #advanced .uploadrow button { flex: 1 1 auto; }
+  #advanced .state { flex: 0 0 auto; }
+  #advanced .review { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--border); }
+  #advanced .slots { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  #advanced label { font-size: .85rem; color: var(--muted); }
+  #advanced input[type=range] { width: 100%; }
+  #advanced select, #advanced input[type=text] {
+    font: inherit; font-size: 1rem; padding: 9px 10px; border-radius: 8px;
+    background: var(--btn); color: var(--fg); border: 1px solid var(--btn-border); min-width: 0;
+  }
+  #advanced input[type=file] { display: none; }
+  #advanced progress { width: 100%; height: 14px; margin-top: 10px; }
+  #advanced audio { width: 100%; margin-bottom: 8px; }
+  #advanced .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: .75rem; background: var(--btn); }
+  #advanced .timer { font-variant-numeric: tabular-nums; font-weight: 700; min-width: 3.5em; text-align: center; }
+  #advanced .files { list-style: none; margin: 12px 0 10px; padding: 0; border: 1px solid var(--border); border-radius: 10px; max-height: 240px; overflow-y: auto; }
+  #advanced .files li { padding: 8px 12px; border-bottom: 1px solid var(--border); cursor: pointer; display: flex; flex-direction: column; gap: 2px; }
+  #advanced .files li:last-child { border-bottom: none; }
+  #advanced .files li.sel { background: var(--sel); }
+  #advanced .files li.empty { color: var(--muted); cursor: default; font-size: .9rem; }
+  #advanced .files .name { overflow-wrap: anywhere; }
+  #advanced .files .meta { color: var(--muted); font-size: .78rem; font-variant-numeric: tabular-nums; }
+  #advanced .hint { font-size: .78rem; color: var(--muted); margin-top: 6px; }
+  #advanced .logpanel {
+    flex: 0 0 auto; height: clamp(110px, 26dvh, 260px);
+    background: var(--log-bg); border-top: 1px solid var(--border);
+    display: flex; flex-direction: column; padding-bottom: env(safe-area-inset-bottom);
+  }
+  #advanced .logpanel .grip {
+    flex: 0 0 auto; height: 22px; margin-top: -1px; cursor: ns-resize; touch-action: none;
+    display: flex; align-items: center; justify-content: center;
+  }
+  #advanced .logpanel .grip::before { content: ""; width: 44px; height: 5px; border-radius: 3px; background: var(--btn-border); }
+  #advanced .logpanel .grip:hover::before, #advanced .logpanel.dragging .grip::before { background: var(--muted); }
+  #advanced .logpanel .head { display: flex; align-items: center; gap: 8px; padding-block: 0 4px; }
+  #advanced .logpanel .head h2 { font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 0; flex: 1; }
+  #advanced #a-log {
+    flex: 1; min-height: 0; overflow-y: auto; padding-bottom: 8px;
+    font-family: ui-monospace, monospace; font-size: .76rem; white-space: pre-wrap; color: var(--log-fg);
+  }
+  #advanced .ok { color: var(--ok); } #advanced .warn { color: var(--warn); } #advanced .err { color: var(--err); }
+</style>
+</head>
+<body>
+
+<!-- ===================== simple view ===================== -->
+<div id="simple" class="view">
+  <header>
+    <div class="teddy" id="s-teddy">🧸</div>
+    <h1>CloudPets Messages</h1>
+    <div class="say" id="s-say">Let's record a message for your toy!</div>
+  </header>
+
+  <main>
+    <!-- Step 1: connect -->
+    <button id="s-connect" class="big connect" onclick="Simple.connect()">Tap to connect to your toy</button>
+
+    <!-- Step 2: record -->
+    <div id="s-recstep" class="step hidden">
+      <div class="timer hidden" id="s-timer">0:00</div>
+      <button id="s-recbtn" class="big record" onclick="Simple.toggleRecord()">🎤<br>Record</button>
+      <label class="slot">
+        Paw plays slot
+        <select id="s-slot">
+          <option value="1">1</option>
+          <option value="2" selected>2</option>
+          <option value="3">3</option>
+          <option value="4">4</option>
+          <option value="5">5</option>
+        </select>
+      </label>
+    </div>
+
+    <!-- Step 3: review + send -->
+    <div id="s-sendstep" class="step hidden">
+      <audio id="s-preview" controls></audio>
+      <button id="s-sendbtn" class="send" onclick="Simple.send()">Send to your toy 🧸</button>
+      <button class="ghost" onclick="Simple.again()">↺ Record again</button>
+    </div>
+
+    <progress id="s-prog" class="hidden" value="0" max="100"></progress>
+  </main>
+
+  <div id="s-heart" class="heart hidden">
+    <span>Heart</span>
+    <button class="chip" data-led="on">❤️ On</button>
+    <button class="chip blink" data-led="slow" style="--rate:2s">Slow blink</button>
+    <button class="chip blink" data-led="fast" style="--rate:.5s">Fast blink</button>
+  </div>
+
+</div>
+
+<!-- ===================== advanced view ===================== -->
+<div id="advanced" class="view">
+  <header class="top wrap"><h1>CloudPets Messages</h1></header>
+  <main>
+    <div class="wrap">
+      <div class="card">
+        <div class="row">
+          <button id="a-connbtn" class="primary" onclick="Adv.toggleConnect()">Connect</button>
+          <div class="state">State: <span id="a-state" class="pill">—</span></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Messages</h2>
+        <div class="row">
+          <button id="a-recbtn" class="rec" onclick="Adv.toggleRecord()">🎤 Record</button>
+          <span id="a-timer" class="timer hidden">0:00</span>
+          <button onclick="Adv.pickFile()">+ Add audio file</button>
+          <input type="file" id="a-file" accept="audio/*,.au" onchange="Adv.addFile()">
+        </div>
+        <div id="a-recreview" class="review hidden">
+          <audio id="a-preview" controls></audio>
+          <div class="row">
+            <input type="text" id="a-recname" placeholder="Name" autocomplete="off">
+          </div>
+          <div class="row" style="margin-top:8px">
+            <button onclick="Adv.saveRecording(false)">💾 Save</button>
+            <button id="a-saveupbtn" class="primary" onclick="Adv.saveRecording(true)" disabled>Save &amp; upload</button>
+            <button class="icon" onclick="Adv.discardRecording()" title="Discard">✕</button>
+          </div>
+        </div>
+        <ul id="a-files" class="files"><li class="empty">Loading…</li></ul>
+        <audio id="a-player" class="hidden" controls></audio>
+        <div class="actions">
+          <button id="a-playbtn" onclick="Adv.playSelected()" disabled>▶ Listen</button>
+          <button id="a-dlbtn" onclick="Adv.downloadSelected()" title="Download" disabled>⬇</button>
+          <button id="a-delbtn" class="danger" onclick="Adv.deleteSelected()" title="Delete" disabled>🗑</button>
+        </div>
+        <div class="uploadrow">
+          <label>Slot
+            <select id="a-slot">
+              <option value="1">1</option>
+              <option value="2" selected>2</option>
+              <option value="3">3</option>
+              <option value="4">4</option>
+              <option value="5">5</option>
+            </select>
+          </label>
+          <button id="a-uploadbtn" class="primary" onclick="Adv.uploadSelected()" disabled>⬆ Upload to toy</button>
+        </div>
+        <progress id="a-prog" class="hidden" value="0" max="100"></progress>
+      </div>
+
+      <div class="card">
+        <h2>Toy</h2>
+        <div class="slots">
+          <button class="needidle" data-slot="1" onclick="Adv.play(1)">▶ 1</button>
+          <button class="needidle" data-slot="2" onclick="Adv.play(2)">▶ 2</button>
+          <button class="needidle" data-slot="3" onclick="Adv.play(3)">▶ 3</button>
+          <button class="needidle" data-slot="4" onclick="Adv.play(4)">▶ 4</button>
+          <button class="needidle" data-slot="5" onclick="Adv.play(5)">▶ 5</button>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <button class="danger needconn" onclick="Adv.play(0)">■ Stop</button>
+          <button class="needidle" onclick="Adv.recordMic()">● Toy mic → slot 1</button>
+        </div>
+        <h3>Heart</h3>
+        <div id="a-heart" class="row">
+          <button data-led="on">❤️ On</button>
+          <button data-led="slow">Slow blink</button>
+          <button data-led="fast">Fast blink</button>
+        </div>
+        <h3>Volume: <span id="a-volval">100</span></h3>
+        <input type="range" id="a-volume" class="needconn" min="0" max="255" value="100"
+               oninput="document.getElementById('a-volval').textContent = this.value"
+               onchange="Adv.setVolume(parseInt(this.value, 10))">
+      </div>
+    </div>
+  </main>
+
+  <section class="logpanel" id="a-logpanel">
+    <div class="grip" id="a-grip" title="Drag to resize the log"></div>
+    <div class="wrap head">
+      <h2>Log</h2>
+      <button class="small" onclick="Adv.clearLog()">Clear</button>
+    </div>
+    <div id="a-log" class="wrap"></div>
+  </section>
+</div>
+
+<a id="switch" class="switch" href="#advanced">⚙ Advanced</a>
+
+<script src="cloudpet.js"></script>
+<script src="app.js"></script>
+<script src="simple.js"></script>
+<script src="advanced.js"></script>
+<script>App.start();</script>
+</body>
+</html>

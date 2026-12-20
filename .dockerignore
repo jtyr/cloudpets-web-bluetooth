@@ -1,0 +1,6 @@
+# Send only what the image needs to the build context.
+*
+!Dockerfile
+!scripts/cp_g7221.c
+!scripts/serve.py
+!web/

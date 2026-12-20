@@ -1,0 +1,76 @@
+version: "3"
+
+dotenv:
+  - .env
+
+vars:
+  IMAGE: '{{ .IMAGE | default "cloudpets-web-bluetooth" }}'
+  CONTAINER: '{{ .CONTAINER | default "cloudpets" }}'
+  HOST_PORT: '{{ .HOST_PORT | default "1234" }}'
+  HOST_IP: '{{ .HOST_IP | default "" }}'
+
+tasks:
+  default:
+    desc: List the tasks
+    silent: true
+    cmds:
+      - task --list
+
+  build:
+    desc: Build the Docker image for the local platform
+    cmds:
+      - docker build --tag {{ .IMAGE }} .
+
+  build:multi:
+    desc: Build the Docker image for amd64 and arm64
+    cmds:
+      - docker buildx build --platform linux/amd64,linux/arm64 --tag {{ .IMAGE }} .
+
+  run:
+    desc: Build and run the container on the LAN (HTTPS with a self-signed certificate)
+    deps:
+      - build
+    env:
+      IMAGE: "{{ .IMAGE }}"
+      CONTAINER: "{{ .CONTAINER }}"
+      HOST_PORT: "{{ .HOST_PORT }}"
+      HOST_IP: "{{ .HOST_IP }}"
+    cmds:
+      - ./scripts/tasks.sh run
+
+  logs:
+    desc: Follow the logs of the running container
+    cmds:
+      - docker logs --follow {{ .CONTAINER }}
+
+  stop:
+    desc: Stop and remove the container (the volumes are kept)
+    cmds:
+      - docker rm --force {{ .CONTAINER }}
+
+  encoder:
+    desc: Build the cp_g7221 encoder locally
+    sources:
+      - scripts/build.sh
+      - scripts/cp_g7221.c
+    generates:
+      - out/cp_g7221
+    cmds:
+      - ./scripts/build.sh
+
+  serve:
+    desc: Run the server locally without Docker (needs Python 3, ffmpeg and openssl)
+    deps:
+      - encoder
+    cmds:
+      - python3 scripts/serve.py {{ .HOST_PORT }}
+
+  pre-commit:
+    desc: Run all pre-commit hooks on all files
+    cmds:
+      - pre-commit run --all-files
+
+  clean:
+    desc: Remove the local build output (keeps the stored messages)
+    cmds:
+      - rm --recursive --force out third_party
