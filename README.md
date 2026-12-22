@@ -23,22 +23,28 @@ to the toy over Bluetooth.
   without the toy nearby, e.g. by family far away. The heart light and the
   volume (in percent) are one tap away.
 - An **advanced view** (`/#advanced`) with the message library on the server:
-  record messages or add audio files in any format, listen to, download or
-  delete them, upload any of them to any slot, play slots, control the heart
-  light and volume, and watch a log (resizable, at the bottom of the screen).
-- A **paw game** (advanced view): in game mode the paws step through all five
-  slots, the play paw forwards and the other paw backwards.
-- Uploads are paced like the original app and retry failed writes, which
-  helps when the phone's Bluetooth radio is busy.
+  record messages or add audio files in any format, listen to, rename, download
+  or delete them, upload any of them to any slot or stream it, play slots,
+  switch the game mode, control the heart light and volume, and watch a log
+  (resizable, at the bottom of the screen).
+- **Games** played with the toy's paws: a capital cities **quiz** (the toy asks,
+  the red and the blue paw answer) and a **paw walk** through the messages in
+  all five slots. The screen shows the paws and every press.
+- **Streaming**: the toy can play audio while it arrives, without storing it in
+  one of the message slots. The quiz speaks this way, so it starts at once and
+  leaves the messages alone.
+- Uploads answer the toy's data requests like the original app did, retry
+  failed writes and reconnect when the toy drops the connection.
+- The advanced view shows what was last uploaded to each slot.
 - The volume is remembered between visits and shared by both views.
 - Switching between the views keeps the toy connected and both share the log.
 - Colours follow the phone's light/dark setting.
 - A multi-platform Docker image (`linux/amd64`, `linux/arm64`) that runs on a
   laptop, a Raspberry Pi or in Kubernetes.
 
-| Simple view | Advanced view |
-| --- | --- |
-| ![Simple view: record button, heart light toggles and volume](docs/screenshot-simple.png) | ![Advanced view: message library, upload, toy controls, paw game and log](docs/screenshot-advanced.png) |
+| Messages | Games | Advanced view |
+| --- | --- | --- |
+| ![Simple view: record button and heart light toggles](docs/screenshot-simple.png) | ![Games: the paws, paw walk and the capital cities quiz](docs/screenshot-games.png) | ![Advanced view: message library, upload, toy controls, game mode and log](docs/screenshot-advanced.png) |
 
 ## Quick start
 
@@ -115,7 +121,13 @@ authenticating proxy.
 | `GET` | `/api/files` | JSON list of stored messages (name, size, seconds, mtime) |
 | `POST` | `/api/files?name=NAME` | store a message: `.au` as is, other audio is encoded |
 | `GET` | `/api/files/NAME` | `.au` bytes (`?download=1` as attachment, `?format=wav` decoded) |
+| `PATCH` | `/api/files/NAME?name=NEW` | rename a stored message |
 | `DELETE` | `/api/files/NAME` | delete a stored message |
+| `GET` | `/api/slots` | what was last uploaded to each slot (label, seconds, time) |
+| `PUT` | `/api/slots/N?label=TEXT` | remember slot `N`; body: the `.au` data |
+| `GET` | `/api/slots/N` | the `.au` data last uploaded to slot `N` |
+| `DELETE` | `/api/slots/N` | forget slot `N` |
+| `POST` | `/api/log` | log lines of the page, printed to the server log |
 
 Names are reduced to `[A-Za-z0-9._-]` and get a numeric suffix when taken.
 
@@ -133,6 +145,7 @@ Main tasks (`task` lists all of them):
 | `task logs` / `task stop` | follow the logs / remove the container |
 | `task serve` | build the encoder and run the server locally without Docker |
 | `task build:multi` | build the image for `linux/amd64` and `linux/arm64` |
+| `task games` | speak the quiz texts (see [Quizzes](#quizzes)) |
 | `task pre-commit` | run all linters |
 
 Local settings (`HOST_IP`, `HOST_PORT`, `IMAGE`, `CONTAINER`) can be put into a
@@ -144,12 +157,30 @@ Install the Git hooks once after cloning:
 pre-commit install
 ```
 
+### Quizzes
+
+A quiz is a JSON file in `games/`: the questions with their answer (`red` or
+`blue`), the replies and the texts for each score. The spoken clips are
+generated once with [ElevenLabs](https://elevenlabs.io/) and stored in
+`web/games/`, so neither the image build nor the server needs an API key:
+
+```bash
+export ELEVENLABS_API_KEY=...
+task games
+task games -- --list-voices
+```
+
+Only clips whose text, voice or speed changed are generated again. A clip can
+be up to 7.5 seconds long.
+
 Repository layout:
 
 ```text
 Dockerfile              multi-stage, multi-platform image build
 Taskfile.yaml           tasks for development
+games/                  quiz definitions
 scripts/
+  build_games.py        speak the quizzes with ElevenLabs into web/games/
   build.sh              clone the codec library and build cp_g7221 locally
   cp_g7221.c            encoder/decoder for the CloudPets .au format
   serve.py              web server: static files, encoding, message library API
@@ -158,8 +189,10 @@ web/
   index.html            the app: simple and advanced views
   app.js                shared connection, log and view switching
   simple.js             simple view
+  games.js              paw games: paw walk and quizzes
   advanced.js           advanced view
   cloudpet.js           Web Bluetooth client for the toy
+  games/                generated quiz clips and their index
   advanced.html         redirect to /#advanced for old links
 ```
 
@@ -180,6 +213,8 @@ the GitHub release and the multi-platform image in GHCR.
 | Upload fails with Bluetooth headphones on | Pause the music or disconnect them (see below). |
 | Something failed in the simple view | Open the advanced view and check the log. |
 | Nothing plays from the chosen slot | Try the adjacent slot; the paw usually plays slot 2. |
+| The toy reacts but plays nothing | Switch it off and on, then connect again. |
+| A streamed message sounds choppy | Keep the phone close; disconnect Bluetooth headphones. |
 | `Web Bluetooth unavailable` | Use Chrome on Android, over the HTTPS URL. |
 | Cannot reach the page | Same Wi-Fi? Does the host firewall allow the port? |
 | Certificate warning again | The host address changed: update `CP_CERT_SAN`. |
@@ -191,13 +226,14 @@ more with high-quality codecs such as LDAC or aptX HD) and gets priority so the
 sound doesn't stutter, while the toy only gets the time slots that are left. A
 connection needs little traffic so it usually works, but an upload is a long
 run of small writes (about 80 KB for a full slot) and the old, low-power radio
-of the toy copes badly with dropped slots. Pause the music or disconnect the
-headphones before uploading; playing slots and the heart light usually work
-either way.
+of the toy copes badly with dropped slots. If uploads fail, pause the music or
+disconnect the headphones; playing slots and the heart light usually work either
+way.
 
-Limits: about 40 seconds per slot (toy memory) and 5 slots. The audio is a
-constant 16 kbit/s (about 2 KB/s, so about 80 KB per slot) and the BLE upload is
-slow: tens of seconds for long messages.
+Limits: 5 slots, about 40 seconds in slot 2 but only about 8 seconds in slots 3
+to 5 (longer audio plays scrambled there, so the app refuses it). The audio is a
+constant 16 kbit/s (about 2 KB/s) and an upload runs at up to about 770 B/s, so
+it takes a bit under three times the length of the message.
 
 ## Technical reference
 
@@ -289,12 +325,27 @@ original app blinked every 500 ms to announce a new message; this app uses
 volume onto the whole range). `config`: the setup string (model and setup
 date); the original app wrote it during setup.
 
-Upload sequence: stop any loop (`[12, 1, 0, 1, 0]`), write the start command,
-wait for `BUFFER_PRIME`, then stream `audio_send` in chunks of at most 20 bytes
-bounded by the buffer space the toy grants via `data_req` notifications
-(requested bytes in little-endian bytes 0-1), then write `[1]` and set the game
-mode. The original app wrote the chunks at least 14 ms apart, without response
-except for every 128th and the last one, and retried busy writes.
+Upload sequence:
+
+1. Stop any loop (`[12, 1, 0, 1, 0]`) and wait until the toy reported `IDLE`
+   **twice**. Commands sent before the second report can make the toy drop the
+   connection or stay silent.
+2. Write the start command and wait for `BUFFER_PRIME`.
+3. The toy asks for data in blocks (256 or 1024 bytes seen) with `data_req`
+   notifications (size in little-endian bytes 0-1). Answer each block on its
+   own with `audio_send` chunks of at most 20 bytes: a chunk that spans two
+   blocks corrupts the audio. Fill the last block up with `0x80`.
+4. Write `[1]`, wait for `IDLE` and set the game mode.
+
+Do not send play or stop commands during an upload: the toy disconnects.
+
+Uploads use confirmed writes, which reach up to about 770 B/s. Streaming to
+slot 1 has to keep up with the playback (2000 B/s), so it writes without
+response every 9 ms, except for every 128th and the last chunk. The original
+app wrote at least 14 ms apart in the same way for all uploads.
+
+After a playback the toy reports `IDLE` late or never (it seems to go on
+silently), so the app stops it once the known length of the slot is over.
 
 Slots: the upload byte is **one less** than the slot number used by
 `[8, 1, N]`. The app handles this conversion. How the original app used them:
@@ -303,12 +354,13 @@ Slots: the upload byte is **one less** than the slot number used by
 | ------ | ------------- | ----- |
 | 1 | 0 | streaming (plays while uploading); the toy's microphone records here |
 | 2 | 1 | messages and lullabies; **the paw plays this slot** |
-| 3-5 | 2-4 | game sounds, played by the app |
+| 3-5 | 2-4 | game sounds, played by the app; about 8 seconds each |
 
 Game mode: the paws no longer play or record; the toy reports a press as state
 `18` (record paw) or `19` (play paw) and the app decides what to play. The
 original app used it for games and for turning story pages, and turned it off
-after sending a message.
+after sending a message. The presses are also reported while the toy streams.
+In game mode a slot only plays after the loop reset of step 1 above.
 
 ## Credits
 
@@ -319,6 +371,9 @@ after sending a message.
 - [`libg722_1`](https://github.com/timando/g722_1), Steve Underwood's G.722.1
   codec, which is cloned and compiled into the image at build time. See its
   `COPYING` file for the notice about the G.722.1 patents.
+- The quiz voice was generated with [ElevenLabs](https://elevenlabs.io/). The
+  clips in `web/games/` are subject to the ElevenLabs terms, not to the MIT
+  license.
 
 ## License
 

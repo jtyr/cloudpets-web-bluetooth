@@ -1,5 +1,6 @@
-// Simple view: connect, record, send to the paw slot or save for later,
-// toggle the heart and set the volume.
+// Simple view with two screens: messages (connect, record, send to the paw
+// slot or save for later, heart light) and games. The volume sits behind the
+// speaker button in the top-left corner.
 'use strict';
 
 const Simple = (() => {
@@ -8,11 +9,17 @@ const Simple = (() => {
   const PAW_SLOT = 2;
   const pet = App.pet;
   const $ = id => document.getElementById('s-' + id);
-  const say = t => { $('say').textContent = t; };
+  const say = t => { lastSay = t; if (screen === 'messages') $('say').textContent = t; };
+  // Connecting works on both screens, so its messages show on both.
+  const sayConnect = t => { say(t); connectSay = t; renderSay(); };
+  function renderSay() {
+    if (screen === 'games') $('say').textContent = pet.connected ? 'Play a game with the paws!' : connectSay || 'Connect to your toy to play.';
+  }
   const show = (id, on) => $(id).classList.toggle('hidden', !on);
 
   let mediaRec = null, mediaStream = null, chunks = [], blob = null, timerId = null, startTs = 0;
   let discard = false, sending = false, saving = false, recording = false;
+  let screen = 'messages', lastSay = '', connectSay = '';
 
   function refresh() {
     $('sendbtn').disabled = sending || saving || pet.busy || pet.connecting;
@@ -25,22 +32,109 @@ const Simple = (() => {
     show('later', step === 'connect');
     show('recstep', step === 'record');
     show('sendstep', step === 'review');
-    show('heart', pet.connected);
-    show('volume', pet.connected);
+    renderChrome();
   }
+  // Parts that depend on the connection and the screen.
+  function renderChrome() {
+    show('heart', pet.connected && screen === 'messages');
+    show('volbtn', pet.connected);
+    if (!pet.connected) show('volpop', false);
+  }
+
+  /* ---------- screens ---------- */
+  function showScreen(name) {
+    screen = name;
+    if (name !== 'messages') stopRecord();
+    show('messages', name === 'messages');
+    show('games', name === 'games');
+    $('tab-messages').setAttribute('aria-selected', String(name === 'messages'));
+    $('tab-games').setAttribute('aria-selected', String(name === 'games'));
+    if (name === 'messages') $('say').textContent = lastSay;
+    renderChrome();
+    renderGames();
+  }
+
+  function renderGames() {
+    const st = Games.status, busy = st.state === 'loading' || st.state === 'ending';
+    // Without a toy there is only the connect button. A game that is waiting
+    // for a dropped toy to come back stays on the screen.
+    const ready = pet.connected || st.state !== 'idle';
+    show('gconnect', !ready);
+    show('paws', st.state !== 'idle');
+    show('gamelist', ready);
+    renderSay();
+    const list = $('gamelist');
+    list.replaceChildren();
+    for (const g of Games.list) {
+      const active = st.id === g.id && st.state !== 'idle';
+      const card = document.createElement('div');
+      card.className = 'game' + (active ? ' active' : '');
+      const icon = document.createElement('div'); icon.className = 'icon'; icon.textContent = g.icon;
+      const title = document.createElement('div'); title.className = 'title'; title.textContent = g.title;
+      const desc = document.createElement('div'); desc.className = 'desc'; desc.textContent = g.description;
+      const btn = document.createElement('button');
+      btn.textContent = active ? 'Stop' : 'Play';
+      btn.className = active ? 'stop' : '';
+      btn.disabled = !pet.connected || (busy && !active) || (st.id && !active && st.state !== 'idle') || st.state === 'ending';
+      btn.onclick = () => (active ? Games.stop() : Games.start(g.id).catch(e => App.log(e.message, 'err')));
+      card.append(icon, btn, title, desc);
+      if (g.option) {
+        const label = document.createElement('label');
+        label.className = 'opt';
+        const box = document.createElement('input');
+        box.type = 'checkbox';
+        box.checked = g.option.get();
+        box.disabled = active;
+        box.onchange = () => g.option.set(box.checked);
+        label.append(box, ' ' + g.option.label);
+        card.appendChild(label);
+      }
+      list.appendChild(card);
+    }
+    $('gamestatus').textContent = st.text || '';
+    const note = $('gamenote');
+    note.replaceChildren();
+    if (st.state === 'running') {
+      note.textContent = 'Keep this page open while playing (the screen stays on).';
+    }
+    renderPaws();
+  }
+
+  /* ---------- the toy's paws ---------- */
+  // Dimmed until the game waits for an answer; a chosen answer gets a mark.
+  function renderPaws() {
+    const { ready, mark } = Games.status.paws;
+    for (const b of ['record', 'play']) {
+      const el = $('paw-' + b), marked = mark && mark.button === b;
+      el.classList.toggle('ready', !!ready);
+      el.classList.toggle('right', !!marked && mark.right);
+      el.classList.toggle('wrong', !!marked && !mark.right);
+    }
+  }
+  // Every press shows at once, also one that does not count.
+  function pawPressed(e) {
+    const el = $('paw-' + e.detail.button);
+    el.classList.remove('pressed');
+    void el.offsetWidth;   // restart the animation
+    el.classList.add('pressed');
+  }
+
+  /* ---------- volume popup ---------- */
+  function toggleVolume() { show('volpop', $('volpop').classList.contains('hidden')); }
   const idleStep = () => (pet.connected || recording) ? 'record' : 'connect';
 
   /* ---------- connection ---------- */
   async function connect() {
-    if (!CloudPet.available) { say('Please open this in Chrome 🙂'); return false; }
+    if (!CloudPet.available) { sayConnect('Please open this in Chrome 🙂'); return false; }
     if (pet.connecting) return false;
     try {
-      say('Looking for your toy…');
+      sayConnect('Looking for your toy…');
       await pet.connect();
+      connectSay = '';
       return true;
     } catch (e) {
       App.log('Connect failed: ' + (e.message || e), 'err');
-      say('Could not find your toy. Is it turned on?');
+      sayConnect('Could not find your toy. Is it turned on?');
       return false;
     }
   }
@@ -153,7 +247,8 @@ const Simple = (() => {
     }
     say('Sending to your toy…');
     try {
-      await pet.upload(new Uint8Array(auBuf), PAW_SLOT);
+      const label = $('name').value.trim() || 'Message ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+      await App.upload(new Uint8Array(auBuf), PAW_SLOT, label);
       // Blink the heart so the child knows there is a new message.
       pet.led('slow').catch(() => {});
       done('All done! 🎉 Press the paw to hear it.');
@@ -199,16 +294,28 @@ const Simple = (() => {
 
   /* ---------- wiring (the script is loaded after its markup) ---------- */
   for (const ev of ['state', 'playing', 'upload', 'connecting']) pet.addEventListener(ev, refresh);
-  pet.addEventListener('connecting', e => { $('connect').disabled = e.detail.active; });
+  pet.addEventListener('connecting', e => { $('connect').disabled = $('gconnect').disabled = e.detail.active; });
   pet.addEventListener('connected', onConnected);
   pet.addEventListener('disconnected', onDrop);
+  for (const ev of ['connected', 'disconnected']) pet.addEventListener(ev, renderGames);
+  App.events.addEventListener('game', renderGames);
+  pet.addEventListener('paw', pawPressed);
+  // Close the volume popup when tapping elsewhere.
+  document.addEventListener('pointerdown', e => {
+    if (!$('volpop').contains(e.target) && e.target !== $('volbtn')) show('volpop', false);
+  });
   pet.addEventListener('volume', renderVolume);
   pet.addEventListener('upload', e => show('prog', e.detail.active));
   pet.addEventListener('progress', e => { $('prog').max = e.detail.total; $('prog').value = e.detail.done; });
   App.events.addEventListener('view', e => { if (e.detail.view !== 'simple') stopRecord(); });
   bindHeartToggles($('heart'), pet);
   renderVolume();
+  renderGames();
   if (!CloudPet.available) say('Please open this page in Chrome 🙂');
+  else lastSay = $('say').textContent;
 
-  return { connect, recordLater, toggleRecord, again, send, save, volumeInput, volumeChange };
+  return {
+    connect, recordLater, toggleRecord, again, send, save, volumeInput, volumeChange,
+    toggleVolume, showScreen,
+  };
 })();

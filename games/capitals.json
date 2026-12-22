@@ -1,0 +1,115 @@
+{
+  "title": "Capital cities",
+  "icon": "🌍",
+  "description": "Five questions about capital cities. Answer with the red or the blue paw.",
+  "rounds": 5,
+  "correct": "Yes! That's right. Well done!",
+  "wrong": "Oh no, that's not right.",
+  "wrong_retry": "Oh no, that's not right. Try again!",
+  "scores": [
+    "You got none right this time. Let's play again!",
+    "You got one right. Good try!",
+    "You got two right. Well done!",
+    "You got three right. Great job!",
+    "You got four right. Fantastic!",
+    "You got all five right! You are a superstar!"
+  ],
+  "questions": [
+    {
+      "text": "Capital of France? Red paw, Rome. Blue paw, Paris.",
+      "answer": "blue"
+    },
+    {
+      "text": "Capital of Germany? Red paw, Berlin. Blue paw, Vienna.",
+      "answer": "red"
+    },
+    {
+      "text": "Capital of Italy? Red paw, Rome. Blue paw, Madrid.",
+      "answer": "red"
+    },
+    {
+      "text": "Capital of Spain? Red paw, Madrid. Blue paw, Lisbon.",
+      "answer": "red"
+    },
+    {
+      "text": "Capital of the United Kingdom? Red paw, Dublin. Blue paw, London.",
+      "answer": "blue"
+    },
+    {
+      "text": "Capital of the Czech Republic? Red paw, Prague. Blue paw, Bratislava.",
+      "answer": "red"
+    },
+    {
+      "text": "Capital of Austria? Red paw, Vienna. Blue paw, Berlin.",
+      "answer": "red"
+    },
+    {
+      "text": "Capital of Poland? Red paw, Warsaw. Blue paw, Prague.",
+      "answer": "red"
+    },
+    {
+      "text": "Capital of Japan? Red paw, Beijing. Blue paw, Tokyo.",
+      "answer": "blue"
+    },
+    {
+      "text": "Capital of China? Red paw, Beijing. Blue paw, Tokyo.",
+      "answer": "red"
+    },
+    {
+      "text": "Capital of Russia? Red paw, Moscow. Blue paw, Warsaw.",
+      "answer": "red"
+    },
+    {
+      "text": "Capital of the United States? Red paw, Washington. Blue paw, New York.",
+      "answer": "red"
+    },
+    {
+      "text": "Capital of Egypt? Red paw, Athens. Blue paw, Cairo.",
+      "answer": "blue"
+    },
+    {
+      "text": "Capital of Greece? Red paw, Rome. Blue paw, Athens.",
+      "answer": "blue"
+    },
+    {
+      "text": "Capital of Portugal? Red paw, Madrid. Blue paw, Lisbon.",
+      "answer": "blue"
+    },
+    {
+      "text": "Capital of the Netherlands? Red paw, Brussels. Blue paw, Amsterdam.",
+      "answer": "blue"
+    },
+    {
+      "text": "Capital of Hungary? Red paw, Vienna. Blue paw, Budapest.",
+      "answer": "blue"
+    },
+    {
+      "text": "Capital of Ireland? Red paw, Dublin. Blue paw, London.",
+      "answer": "red"
+    },
+    {
+      "text": "Capital of Norway? Red paw, Stockholm. Blue paw, Oslo.",
+      "answer": "blue"
+    },
+    {
+      "text": "Capital of Sweden? Red paw, Oslo. Blue paw, Stockholm.",
+      "answer": "blue"
+    },
+    {
+      "text": "Capital of Australia? Red paw, Canberra. Blue paw, Sydney.",
+      "answer": "red"
+    },
+    {
+      "text": "Capital of Canada? Red paw, Ottawa. Blue paw, Toronto.",
+      "answer": "red"
+    },
+    {
+      "text": "Capital of Slovakia? Red paw, Budapest. Blue paw, Bratislava.",
+      "answer": "blue"
+    },
+    {
+      "text": "Capital of Belgium? Red paw, Amsterdam. Blue paw, Brussels.",
+      "answer": "blue"
+    }
+  ]
+}

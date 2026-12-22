@@ -14,12 +14,26 @@ const App = (() => {
   const logs = [];
   const pet = new CloudPet();
 
+  // Log lines also go to the server (POST api/log), so a problem seen on a
+  // phone shows up in the server log too. Sent in small batches.
+  const outbox = [];
+  let flushTimer = 0;
+  function flushLog() {
+    flushTimer = 0;
+    if (!outbox.length) return;
+    const body = outbox.splice(0).join('\n');
+    fetch('api/log', { method: 'POST', body, keepalive: true }).catch(() => {});
+  }
+
   function log(msg, level = '') {
     const entry = { time: new Date(), msg, level };
     logs.push(entry);
     if (logs.length > MAX_LOG) logs.shift();
     console.log(msg);
     events.dispatchEvent(new CustomEvent('log', { detail: entry }));
+    outbox.push((level ? level.toUpperCase() + ' ' : '') + msg);
+    if (outbox.length > 100) outbox.shift();
+    if (!flushTimer) flushTimer = setTimeout(flushLog, 1000);
   }
 
   function view() { return location.hash === '#advanced' ? 'advanced' : 'simple'; }
@@ -54,21 +68,53 @@ const App = (() => {
   // The toy can be quiet after a battery change; start from the last level.
   pet.addEventListener('connected', () => setVolume(savedVolume()));
 
-  /* ---------- paw game: in game mode the paws step through the slots ---------- */
-  const SLOTS = 5;
-  let pawSlot = 0;   // last slot played by a paw, 0 = none yet
-  async function setGameMode(on) {
+  /* ---------- slot map: what each toy slot holds (kept on the server) ---------- */
+  let slots = {};   // "1".."5" -> {label, seconds, time} | null
+  async function loadSlots() {
     try {
-      await pet.setGameMode(on);
-      pawSlot = 0;
-    } catch (e) { log('Game mode failed: ' + (e.message || e), 'err'); }
+      const resp = await fetch('api/slots');
+      if (resp.ok) slots = await resp.json();
+    } catch (e) { /* offline: keep what we have */ }
+    for (const n in slots) {
+      if (slots[n]) pet.slotSeconds[n] = slots[n].seconds;
+    }
+    events.dispatchEvent(new CustomEvent('slots'));
   }
+  const UPLOAD_ATTEMPTS = 4;
+
+  // Upload to a slot. If the toy drops the connection (it does now and then),
+  // reconnect and try again. Uploads are remembered in the slot map.
+  async function upload(bytes, slot, label) {
+    for (let attempt = 1; ; attempt++) {
+      try { await pet.upload(bytes, slot); break; }
+      catch (e) {
+        if (pet.connected || !pet.device || attempt >= UPLOAD_ATTEMPTS) throw e;
+        log('Reconnecting to try the upload again…', 'warn');
+        await new Promise(r => setTimeout(r, 1000));
+        await pet.reconnect();   // if this fails, the next attempt fails too and counts
+      }
+    }
+    const seconds = Math.round(Math.max(bytes.length - 32, 0) / 2000 * 10) / 10;
+    pet.slotSeconds[slot] = seconds;
+    slots[slot] = { label, seconds, time: Date.now() / 1000 };
+    events.dispatchEvent(new CustomEvent('slots'));
+    try {
+      const resp = await fetch(`api/slots/${slot}?label=${encodeURIComponent(label)}`, { method: 'PUT', body: bytes });
+      if (resp.ok) slots[slot] = await resp.json();
+    } catch (e) { log('Could not remember slot ' + slot + ': ' + (e.message || e), 'warn'); }
+  }
+
+  /* ---------- game mode (used by the games) ---------- */
+  // Throws if the toy did not switch (games must not go on without it: out
+  // of game mode the red paw records a message).
+  async function setGameMode(on) {
+    try { await pet.setGameMode(on); }
+    catch (e) { log('Game mode failed: ' + (e.message || e), 'err'); throw e; }
+  }
+  // Paw presses go to the running game.
   pet.addEventListener('paw', e => {
-    // Play paw: next slot; the other (record) paw: previous slot. Wraps around.
-    const step = e.detail.button === 'play' ? 1 : -1;
-    pawSlot = ((pawSlot || (step > 0 ? 0 : 1)) - 1 + step + SLOTS) % SLOTS + 1;
-    log(`${e.detail.button} paw → slot ${pawSlot}`);
-    if (!pet.uploading) pet.play(pawSlot).catch(err => log('Play failed: ' + (err.message || err), 'err'));
+    log(`${e.detail.button} paw pressed`);
+    if (typeof Games !== 'undefined') Games.onPaw(e.detail.button);
   });
 
   // The paws only work while this page runs, so keep the screen on.
@@ -95,7 +141,11 @@ const App = (() => {
       log('⚠ Web Bluetooth unavailable: open this page in Chrome on Android over HTTPS.', 'warn');
     }
     route();
+    loadSlots();
   }
 
-  return { pet, log, logs, events, view, start, setVolume, setGameMode };
+  return {
+    pet, log, logs, events, view, start, setVolume, setGameMode,
+    upload, loadSlots, get slots() { return slots; },
+  };
 })();

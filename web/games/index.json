@@ -1,0 +1,120 @@
+{
+ "quizzes": [
+  {
+   "id": "capitals",
+   "icon": "🌍",
+   "title": "Capital cities",
+   "description": "Five questions about capital cities. Answer with the red or the blue paw.",
+   "rounds": 5,
+   "correct": "capitals/correct.au",
+   "wrong": "capitals/wrong.au",
+   "scores": [
+    "capitals/score-0.au",
+    "capitals/score-1.au",
+    "capitals/score-2.au",
+    "capitals/score-3.au",
+    "capitals/score-4.au",
+    "capitals/score-5.au"
+   ],
+   "questions": [
+    {
+     "file": "capitals/q01.au",
+     "answer": "play"
+    },
+    {
+     "file": "capitals/q02.au",
+     "answer": "record"
+    },
+    {
+     "file": "capitals/q03.au",
+     "answer": "record"
+    },
+    {
+     "file": "capitals/q04.au",
+     "answer": "record"
+    },
+    {
+     "file": "capitals/q05.au",
+     "answer": "play"
+    },
+    {
+     "file": "capitals/q06.au",
+     "answer": "record"
+    },
+    {
+     "file": "capitals/q07.au",
+     "answer": "record"
+    },
+    {
+     "file": "capitals/q08.au",
+     "answer": "record"
+    },
+    {
+     "file": "capitals/q09.au",
+     "answer": "play"
+    },
+    {
+     "file": "capitals/q10.au",
+     "answer": "record"
+    },
+    {
+     "file": "capitals/q11.au",
+     "answer": "record"
+    },
+    {
+     "file": "capitals/q12.au",
+     "answer": "record"
+    },
+    {
+     "file": "capitals/q13.au",
+     "answer": "play"
+    },
+    {
+     "file": "capitals/q14.au",
+     "answer": "play"
+    },
+    {
+     "file": "capitals/q15.au",
+     "answer": "play"
+    },
+    {
+     "file": "capitals/q16.au",
+     "answer": "play"
+    },
+    {
+     "file": "capitals/q17.au",
+     "answer": "play"
+    },
+    {
+     "file": "capitals/q18.au",
+     "answer": "record"
+    },
+    {
+     "file": "capitals/q19.au",
+     "answer": "play"
+    },
+    {
+     "file": "capitals/q20.au",
+     "answer": "play"
+    },
+    {
+     "file": "capitals/q21.au",
+     "answer": "record"
+    },
+    {
+     "file": "capitals/q22.au",
+     "answer": "record"
+    },
+    {
+     "file": "capitals/q23.au",
+     "answer": "play"
+    },
+    {
+     "file": "capitals/q24.au",
+     "answer": "play"
+    }
+   ],
+   "wrong_retry": "capitals/wrong-retry.au"
+  }
+ ]
+}

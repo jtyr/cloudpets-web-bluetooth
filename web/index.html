@@ -20,10 +20,10 @@
     color: var(--sw-fg); background: var(--sw-bg); border: 1px solid var(--sw-border);
     -webkit-tap-highlight-color: transparent;
   }
-  body[data-view=simple] .switch { --sw-fg: #6b6785; --sw-bg: rgba(255,255,255,.7); --sw-border: rgba(107,103,133,.2); }
+  body[data-view=simple] .switch, #simple { --sw-fg: #6b6785; --sw-bg: rgba(255,255,255,.7); --sw-border: rgba(107,103,133,.2); }
   body[data-view=advanced] .switch { --sw-fg: #1f2328; --sw-bg: #fff; --sw-border: #cfd4da; }
   @media (prefers-color-scheme: dark) {
-    body[data-view=simple] .switch { --sw-fg: #d6d2e8; --sw-bg: rgba(255,255,255,.1); --sw-border: rgba(255,255,255,.15); }
+    body[data-view=simple] .switch, #simple { --sw-fg: #d6d2e8; --sw-bg: rgba(255,255,255,.1); --sw-border: rgba(255,255,255,.15); }
     body[data-view=advanced] .switch { --sw-fg: #e8eaed; --sw-bg: #2a2f37; --sw-border: #3c434d; }
   }
 
@@ -33,6 +33,7 @@
     --bg: linear-gradient(160deg, #ffe9f3 0%, #e9f0ff 100%);
     --fg: #33304a; --muted: #6b6785; --link: #9a96b0;
     --ghost: #b9b6cc; --chip: rgba(255,255,255,.75); --chip-fg: #6b6785; --chip-border: rgba(107,103,133,.25);
+    --pop-bg: #fff;
   }
   #advanced {
     --bg: #f4f5f7; --fg: #1f2328; --muted: #5f6670; --card: #fff; --border: #dde1e6;
@@ -45,6 +46,7 @@
       --bg: linear-gradient(160deg, #2b1d35 0%, #151a2e 100%);
       --fg: #ece9f7; --muted: #b3aecb; --link: #8a85a3;
       --ghost: #4a4660; --chip: rgba(255,255,255,.1); --chip-fg: #d6d2e8; --chip-border: rgba(255,255,255,.18);
+      --pop-bg: #2b2640;
     }
     #advanced {
       --bg: #14161a; --fg: #e8eaed; --muted: #9aa0a6; --card: #1e2228; --border: #2c3139;
@@ -95,9 +97,53 @@
     border: 1px solid var(--chip-border); background: var(--chip); color: var(--fg);
   }
   #simple .saverow button { padding: 10px 16px; font-size: 1rem; background: #6c8cff; flex: 0 0 auto; }
-  #simple .volume { display: flex; gap: 8px; align-items: center; justify-content: center; color: var(--muted); font-size: .95rem; }
-  #simple .volume input { width: min(180px, 45vw); accent-color: #ff5d8f; }
-  #simple .volume output { min-width: 3.2em; text-align: left; font-variant-numeric: tabular-nums; }
+  /* volume: a speaker button in the top-left corner opens a small popup */
+  #simple .volbtn {
+    position: fixed; z-index: 10; top: calc(10px + env(safe-area-inset-top)); left: calc(12px + env(safe-area-inset-left));
+    font-size: 1.05rem; padding: 6px 10px; border-radius: 999px; box-shadow: none;
+    color: var(--sw-fg); background: var(--sw-bg); border: 1px solid var(--sw-border);
+  }
+  #simple .volpop {
+    position: fixed; z-index: 11; top: calc(52px + env(safe-area-inset-top)); left: calc(12px + env(safe-area-inset-left));
+    display: flex; gap: 10px; align-items: center; padding: 10px 14px; border-radius: 14px;
+    background: var(--pop-bg); color: var(--fg); box-shadow: 0 8px 24px rgba(0,0,0,.18);
+  }
+  #simple .volpop input { width: min(170px, 48vw); accent-color: #ff5d8f; }
+  #simple .volpop output { min-width: 3.2em; font-variant-numeric: tabular-nums; font-weight: 700; }
+  /* screens: messages and games */
+  #simple .tabs { display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: var(--chip); box-shadow: 0 2px 6px rgba(0,0,0,.06); }
+  #simple .tabs button { box-shadow: none; padding: 8px 16px; font-size: .95rem; color: var(--chip-fg); background: transparent; }
+  #simple .tabs button[aria-selected=true] { background: #ff5d8f; color: #fff; }
+  #simple .games { display: flex; flex-direction: column; gap: 10px; width: min(340px, 92vw); }
+  #simple .game {
+    display: grid; grid-template-columns: auto 1fr auto; gap: 4px 12px; align-items: center; text-align: left;
+    padding: 12px 14px; border-radius: 18px; background: var(--chip); box-shadow: 0 2px 8px rgba(0,0,0,.08);
+  }
+  #simple .game .icon { font-size: 1.8rem; grid-row: span 2; }
+  #simple .game .title { font-weight: 800; }
+  #simple .game .desc { font-size: .85rem; color: var(--muted); grid-column: 2; }
+  #simple .game button { grid-row: span 2; grid-column: 3; padding: 10px 16px; font-size: .95rem; background: #2bb673; }
+  #simple .game button.stop { background: #e03b6b; }
+  #simple .game.active { outline: 3px solid #ff5d8f; }
+  #simple .game .opt { grid-column: 2 / span 2; font-size: .85rem; color: var(--muted); display: flex; gap: 6px; align-items: center; }
+  #simple .game .opt input { accent-color: #ff5d8f; width: 18px; height: 18px; }
+  #simple .gamestatus { font-weight: 700; color: var(--fg); min-height: 1.3em; }
+  /* the toy's paws, as seen from the front: red on the left */
+  #simple .paws { display: flex; gap: 48px; justify-content: center; }
+  #simple .paw { position: relative; width: 76px; height: 76px; opacity: .3; transition: opacity .2s; }
+  #simple .paw svg { width: 100%; height: 100%; fill: currentColor; }
+  #simple .paw.red { color: #e5383b; }
+  #simple .paw.blue { color: #2f80ed; }
+  #simple .paw.ready, #simple .paw.right, #simple .paw.wrong { opacity: 1; }
+  #simple .paw.pressed { animation: pawpress .45s ease-out; }
+  #simple .paw.right::after, #simple .paw.wrong::after {
+    position: absolute; right: -8px; bottom: -4px; width: 30px; height: 30px; border-radius: 50%;
+    display: grid; place-items: center; color: #fff; font-weight: 800;
+  }
+  #simple .paw.right::after { content: '✓'; background: #1a7f4b; }
+  #simple .paw.wrong::after { content: '✗'; background: #6b6785; }
+  @keyframes pawpress { 0% { transform: scale(1); opacity: 1; } 35% { transform: scale(1.3); opacity: 1; } 100% { transform: scale(1); } }
+  #simple .gamenote { font-size: .85rem; color: var(--muted); max-width: 340px; }
   #simple .heart { display: flex; gap: 6px; align-items: center; justify-content: center; flex-wrap: wrap; }
   #simple .heart span { color: var(--muted); font-size: .95rem; margin-right: 2px; }
   #simple .chip {
@@ -142,14 +188,16 @@
   #advanced .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   #advanced .row > button, #advanced .row > input[type=text] { flex: 1 1 auto; }
   #advanced .row > button.icon { flex: 0 0 auto; min-width: 48px; }
-  #advanced .actions { display: grid; grid-template-columns: 1fr 48px 48px; gap: 8px; }
+  #advanced .actions { display: grid; grid-template-columns: 1fr 48px 48px 48px; gap: 8px; }
   #advanced .actions button { padding-inline: 6px; min-width: 0; }
-  #advanced .uploadrow { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+  #advanced .uploadrow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
   #advanced .uploadrow label { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
   #advanced .uploadrow button { flex: 1 1 auto; }
   #advanced .state { flex: 0 0 auto; }
   #advanced .review { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--border); }
   #advanced .slots { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  #advanced .slots button { padding-inline: 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; }
+  #advanced .slotlabel { display: block; max-width: 100%; font-size: .68rem; opacity: .75; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #advanced label { font-size: .85rem; color: var(--muted); }
   #advanced input[type=range] { width: 100%; }
   #advanced select, #advanced input[type=text] {
@@ -193,13 +241,24 @@
 
 <!-- ===================== simple view ===================== -->
 <div id="simple" class="view">
+  <button id="s-volbtn" class="volbtn hidden" onclick="Simple.toggleVolume()" title="Volume">🔊</button>
+  <div id="s-volpop" class="volpop hidden">
+    <input type="range" id="s-vol" min="0" max="100" step="5" value="39" aria-label="Volume"
+           oninput="Simple.volumeInput()" onchange="Simple.volumeChange()">
+    <output id="s-volval">39 %</output>
+  </div>
   <header>
     <div class="teddy" id="s-teddy">🧸</div>
     <h1>CloudPets Messages</h1>
     <div class="say" id="s-say">Let's record a message for your toy!</div>
   </header>
 
-  <main>
+  <nav class="tabs" role="tablist">
+    <button id="s-tab-messages" role="tab" aria-selected="true" onclick="Simple.showScreen('messages')">💬 Messages</button>
+    <button id="s-tab-games" role="tab" aria-selected="false" onclick="Simple.showScreen('games')">🎮 Games</button>
+  </nav>
+
+  <main id="s-messages">
     <!-- Step 1: connect -->
     <button id="s-connect" class="big connect" onclick="Simple.connect()">Tap to connect to your toy</button>
     <button id="s-later" class="ghost" onclick="Simple.recordLater()">🎤 Record now, send later</button>
@@ -215,7 +274,7 @@
       <audio id="s-preview" controls></audio>
       <button id="s-sendbtn" class="send" onclick="Simple.send()">Send to your toy 🧸</button>
       <div class="saverow">
-        <input type="text" id="s-name" placeholder="Name to save it" autocomplete="off" maxlength="64">
+        <input type="text" id="s-name" placeholder="Name to save it" autocomplete="off" maxlength="64" onfocus="this.select()">
         <button id="s-savebtn" onclick="Simple.save()">💾 Save</button>
       </div>
       <button class="ghost" onclick="Simple.again()">↺ Record again</button>
@@ -224,17 +283,22 @@
     <progress id="s-prog" class="hidden" value="0" max="100"></progress>
   </main>
 
+  <main id="s-games" class="hidden">
+    <div id="s-gamestatus" class="gamestatus"></div>
+    <button id="s-gconnect" class="big connect" onclick="Simple.connect()">Tap to connect to your toy</button>
+    <div id="s-paws" class="paws hidden">
+      <div id="s-paw-record" class="paw red" role="img" aria-label="Red paw"><svg viewBox="0 0 64 64" aria-hidden="true"><ellipse cx="32" cy="42" rx="17" ry="14"/><ellipse cx="10" cy="28" rx="6" ry="8"/><ellipse cx="23" cy="14" rx="6.5" ry="9"/><ellipse cx="41" cy="14" rx="6.5" ry="9"/><ellipse cx="54" cy="28" rx="6" ry="8"/></svg></div>
+      <div id="s-paw-play" class="paw blue" role="img" aria-label="Blue paw"><svg viewBox="0 0 64 64" aria-hidden="true"><ellipse cx="32" cy="42" rx="17" ry="14"/><ellipse cx="10" cy="28" rx="6" ry="8"/><ellipse cx="23" cy="14" rx="6.5" ry="9"/><ellipse cx="41" cy="14" rx="6.5" ry="9"/><ellipse cx="54" cy="28" rx="6" ry="8"/></svg></div>
+    </div>
+    <div id="s-gamelist" class="games"></div>
+    <div id="s-gamenote" class="gamenote"></div>
+  </main>
+
   <div id="s-heart" class="heart hidden">
     <span>Heart</span>
     <button class="chip" data-led="on">❤️ On</button>
     <button class="chip blink" data-led="slow" style="--rate:2s">Slow blink</button>
     <button class="chip blink" data-led="fast" style="--rate:.5s">Fast blink</button>
-  </div>
-  <div id="s-volume" class="volume hidden">
-    <span>🔈 Volume</span>
-    <input type="range" id="s-vol" min="0" max="100" step="5" value="39"
-           oninput="Simple.volumeInput()" onchange="Simple.volumeChange()">
-    <output id="s-volval">39 %</output>
   </div>
 
 </div>
@@ -262,7 +326,7 @@
         <div id="a-recreview" class="review hidden">
           <audio id="a-preview" controls></audio>
           <div class="row">
-            <input type="text" id="a-recname" placeholder="Name" autocomplete="off">
+            <input type="text" id="a-recname" placeholder="Name" autocomplete="off" onfocus="this.select()">
           </div>
           <div class="row" style="margin-top:8px">
             <button onclick="Adv.saveRecording(false)">💾 Save</button>
@@ -274,6 +338,7 @@
         <audio id="a-player" class="hidden" controls></audio>
         <div class="actions">
           <button id="a-playbtn" onclick="Adv.playSelected()" disabled>▶ Listen</button>
+          <button id="a-renbtn" onclick="Adv.renameSelected()" title="Rename" disabled>✏️</button>
           <button id="a-dlbtn" onclick="Adv.downloadSelected()" title="Download" disabled>⬇</button>
           <button id="a-delbtn" class="danger" onclick="Adv.deleteSelected()" title="Delete" disabled>🗑</button>
         </div>
@@ -288,6 +353,7 @@
             </select>
           </label>
           <button id="a-uploadbtn" class="primary" onclick="Adv.uploadSelected()" disabled>⬆ Upload to toy</button>
+          <button id="a-streambtn" onclick="Adv.streamSelected()" disabled title="Play the message on the toy while it is sent (uses slot 1)">📡 Stream</button>
         </div>
         <progress id="a-prog" class="hidden" value="0" max="100"></progress>
       </div>
@@ -302,14 +368,15 @@
           <button class="needidle" data-slot="5" onclick="Adv.play(5)">▶ 5</button>
         </div>
         <div class="row" style="margin-top:8px">
-          <button class="danger needconn" onclick="Adv.play(0)">■ Stop</button>
+          <button class="danger needconn" id="a-stopbtn" onclick="Adv.play(0)">■ Stop</button>
           <button class="needidle" onclick="Adv.recordMic()">● Toy mic → slot 1</button>
         </div>
-        <h3>Paw game</h3>
+        <h3>Game mode</h3>
         <div class="row">
-          <button id="a-gamebtn" class="needconn" aria-pressed="false" onclick="Adv.toggleGameMode()">🐾 Paws step through the slots</button>
+          <button id="a-modebtn" class="needconn" aria-pressed="false" onclick="Adv.toggleMode()">🎮 Game mode</button>
+          <button id="a-gamebtn" class="needconn" aria-pressed="false" onclick="Adv.toggleGameMode()">🐾 Paw walk</button>
         </div>
-        <div class="hint">In game mode the play paw plays the next slot and the other paw the previous one. It works while this page stays open (the screen is kept on).</div>
+        <div class="hint">In game mode the paws only report presses (see the log) and the page decides what plays. Paw walk: the blue paw plays the next slot and the red paw the previous one, while this page stays open. More games are on the Games screen of the simple view.</div>
         <h3>Heart</h3>
         <div id="a-heart" class="row">
           <button data-led="on">❤️ On</button>
@@ -338,6 +405,7 @@
 
 <script src="cloudpet.js"></script>
 <script src="app.js"></script>
+<script src="games.js"></script>
 <script src="simple.js"></script>
 <script src="advanced.js"></script>
 <script>App.start();</script>
