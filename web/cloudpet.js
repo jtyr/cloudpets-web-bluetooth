@@ -587,6 +587,13 @@ class CloudPet extends EventTarget {
     this._log('heart ' + mode + (mode === 'blink' ? ` every ${periodMs} ms` : ''));
     this._emit('led', { mode });
   }
+  // One blink, then back to what the heart was doing (or was set to meanwhile).
+  async blinkOnce(ms = 700) {
+    await this._write('led', CLOUDPET_LED[this.ledMode === 'off' ? 'on' : 'off']);
+    await sleep(ms);
+    await this._write('led', CLOUDPET_LED[this.ledMode] || ledCommand(2, this.ledPeriod));
+    this._log('heart blinked once');
+  }
   async setVolume(level) {
     level = Math.max(0, Math.min(255, Math.round(level)));
     await this._write('volume', [0, level]);

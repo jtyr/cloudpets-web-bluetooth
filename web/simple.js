@@ -338,7 +338,7 @@ const Simple = (() => {
       await App.upload(new Uint8Array(auBuf), PAW_SLOT, label);
       await keepSent(auBuf);
       // Blink the heart so the child knows there is a new message.
-      pet.led('slow').catch(() => {});
+      pet.blinkOnce().catch(() => {});
       done('All done! 🎉 Press the paw to hear it.');
     } catch (e) {
       if (pet.connected) {

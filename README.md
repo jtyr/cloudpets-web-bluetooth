@@ -18,11 +18,11 @@ to the toy over Bluetooth.
 - Bluetooth runs **phone-to-toy, entirely in the browser** (Web Bluetooth). The
   server never touches Bluetooth.
 - A **simple view** for everyday use: connect, record and send the message to
-  the slot the paw plays (the heart then blinks to announce it), or save it in
-  the message library for later. The last sent message is kept in the library as
-  well (`last-sent-slot-2`), until the next one replaces it. An upload shows how
-  long it takes. Messages can also be recorded without the toy nearby, e.g. by
-  family far away. The heart light and the volume (in percent) are one tap away.
+  the slot the paw plays (the heart then blinks once), or save it in the message
+  library for later. The last sent message is kept in the library as well
+  (`last-sent-slot-2`), until the next one replaces it. An upload shows how long
+  it takes. Messages can also be recorded without the toy nearby, e.g. by family
+  far away. The heart light and the volume (in percent) are one tap away.
 - An **advanced view** (`/#advanced`) with the message library on the server:
   record messages or add audio files in any format, listen to, rename, download
   or delete them, upload any of them to any slot or stream it, play slots,
@@ -77,7 +77,8 @@ Then on the phone:
    available in Firefox or Safari.
 2. Open `https://192.168.1.10:1234` and accept the certificate warning once.
 3. Tap the round button and select the toy.
-4. Record a message and send it. When the heart blinks, press the paw.
+4. Record a message and send it. The heart blinks once when it has arrived:
+   press the paw to hear it.
 
 Image tags: `<major>.<minor>.<patch>` for each release, `<major>.<minor>` and
 `<major>` for the latest release of that line, and `latest`.

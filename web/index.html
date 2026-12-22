@@ -156,6 +156,8 @@
   #simple .chip.blink[aria-pressed=true] { animation: blink var(--rate) ease-in-out infinite; }
   @keyframes blink { 50% { background: #b8395f; } }
   #simple progress { width: 240px; height: 16px; }
+  /* Its space is always kept, so nothing moves when it appears. */
+  #s-progbox.hidden { display: block !important; visibility: hidden; }
   .progbox { font-size: .85rem; color: var(--muted); font-variant-numeric: tabular-nums; }
   #simple audio { width: min(280px, 85vw); }
 
@@ -279,11 +281,10 @@
       <button id="s-sendbtn" class="send" onclick="Simple.send()">Send to your toy 🧸</button>
       <button id="s-savebtn" class="save" onclick="Simple.save()">💾 Save for later</button>
       <button class="ghost" onclick="Simple.again()">↺ Record again</button>
-    </div>
-
-    <div id="s-progbox" class="progbox hidden">
-      <progress id="s-prog" value="0" max="100"></progress>
-      <div id="s-progtext"></div>
+      <div id="s-progbox" class="progbox hidden">
+        <progress id="s-prog" value="0" max="100"></progress>
+        <div id="s-progtext">&nbsp;</div>
+      </div>
     </div>
   </main>
 
