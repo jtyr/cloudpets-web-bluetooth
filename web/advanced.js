@@ -370,8 +370,12 @@ const Adv = (() => {
   pet.addEventListener('gamemode', renderGameMode);
   App.events.addEventListener('slots', renderSlots);
   pet.addEventListener('connecting', refresh);
-  pet.addEventListener('upload', e => { show('prog', e.detail.active); refresh(); });
-  pet.addEventListener('progress', e => { $('prog').max = e.detail.total; $('prog').value = e.detail.done; });
+  pet.addEventListener('upload', e => { show('progbox', e.detail.active); refresh(); });
+  pet.addEventListener('progress', e => {
+    $('prog').max = e.detail.total;
+    $('prog').value = e.detail.done;
+    $('progtext').textContent = App.progressText(e.detail);
+  });
   bindHeartToggles($('heart'), pet);
   for (const ev of ['connected', 'disconnected', 'led']) pet.addEventListener(ev, renderBlink);
   initLogResize();

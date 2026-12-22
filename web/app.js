@@ -68,6 +68,23 @@ const App = (() => {
   // The toy can be quiet after a battery change; start from the last level.
   pet.addEventListener('connected', () => setVolume(savedVolume()));
 
+  /* ---------- upload time ---------- */
+  // The rate of the last upload makes the next estimate right from the start.
+  const RATE_KEY = 'cp-upload-rate';
+  try { pet.uploadRate = +localStorage.getItem(RATE_KEY) || pet.uploadRate; } catch (e) { /* default */ }
+  pet.addEventListener('upload', e => {
+    if (e.detail.active) return;
+    try { localStorage.setItem(RATE_KEY, String(pet.uploadRate)); } catch (err) { /* ignore */ }
+  });
+  const minutes = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  let shownEstimate = 0;
+  function progressText({ done, left, estimate }) {
+    // Small changes of the estimate would only make the text flicker.
+    if (!done || Math.abs(estimate - shownEstimate) >= 2) shownEstimate = Math.round(estimate);
+    if (!done) return `about ${minutes(shownEstimate)}`;
+    return `${minutes(Math.ceil(left))} left of about ${minutes(shownEstimate)}`;
+  }
+
   /* ---------- slot map: what each toy slot holds (kept on the server) ---------- */
   let slots = {};   // "1".."5" -> {label, seconds, time} | null
   async function loadSlots() {
@@ -157,6 +174,6 @@ const App = (() => {
 
   return {
     pet, log, logs, events, view, start, setVolume, setGameMode,
-    upload, clearSlot, loadSlots, get slots() { return slots; },
+    upload, progressText, clearSlot, loadSlots, get slots() { return slots; },
   };
 })();

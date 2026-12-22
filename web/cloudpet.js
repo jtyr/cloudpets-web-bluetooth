@@ -7,7 +7,7 @@
 //
 // Events: log {msg, level}, connecting {active}, connected, disconnected,
 // state {state, name}, playing {slot}, led {mode}, upload {active},
-// progress {done, total}, volume {level}, gamemode {on},
+// progress {done, total, left, estimate} (bytes; seconds), volume {level}, gamemode {on},
 // recording {active}, paw {button: 'play'|'record'} (only in game mode).
 //
 // The protocol details follow the original CloudPets Android app (2.3.3).
@@ -69,6 +69,8 @@ const STREAM_CONFIRM_EVERY = 128;
 // The "stop loop" command makes the toy report IDLE twice. A command sent
 // before the second one can crash it or leave it silent.
 const LOOP_RESET_IDLES = 2;
+// For the time estimates: usual rates (B/s) and the time before the data flows.
+const UPLOAD_RATE = 770, STREAM_RATE = 1980, UPLOAD_PREPARE_S = 2;
 const IDLE_REPORT_TIMEOUT_MS = 1500;
 const WRITE_RETRIES = 5;
 const WRITE_RETRY_DELAY_MS = 150;
@@ -110,6 +112,7 @@ class CloudPet extends EventTarget {
     this.ledMode = 'off';
     this.gameMode = false;
     this.volume = 100;
+    this.uploadRate = UPLOAD_RATE;   // measured by the last upload
     // Length in seconds of what each slot holds, when known (set by the page).
     // The toy often keeps playing (silently) long after a message ends, so
     // playback started here is stopped once the message is over.
@@ -321,7 +324,7 @@ class CloudPet extends EventTarget {
       };
       this._kickTimer(up);
       this._emit('upload', { active: true });
-      this._emit('progress', { done: 0, total: bytes.length });
+      this._emitProgress(up);
       this._log(`Uploading ${bytes.length} bytes → slot ${playSlot} (byte ${playSlot - 1})${stream ? ', streaming' : ''}`);
       this._startUpload(playSlot)
         .then(() => this._pump())
@@ -418,6 +421,15 @@ class CloudPet extends EventTarget {
   // block and falls silent once it played what it has.
   stopStream() { if (this.streaming) this._up.cut = true; }
 
+  // The rate of this upload is only used once it had time to settle.
+  _emitProgress(up) {
+    const now = performance.now(), total = up.data.length;
+    const flowing = up.dataAt ? (now - up.dataAt) / 1000 : 0;
+    const rate = flowing > 3 ? up.pos / flowing : up.stream ? STREAM_RATE : this.uploadRate;
+    const left = (total - up.pos) / rate + (up.dataAt ? 0 : UPLOAD_PREPARE_S);
+    this._emit('progress', { done: up.pos, total, left, estimate: (now - up.t0) / 1000 + left });
+  }
+
   _kickTimer(up) {
     clearTimeout(up.timer);
     up.timer = setTimeout(() => this._finishUpload(new Error('upload stalled (toy stopped requesting data)')),
@@ -467,7 +479,7 @@ class CloudPet extends EventTarget {
           sent += len;
           up.pos += part.length;
           this._kickTimer(up);
-          this._emit('progress', { done: up.pos, total: up.data.length });
+          this._emitProgress(up);
           // Streaming keeps a steady rate: a late chunk shortens the next
           // pause, but never catches up with a long burst.
           if (up.stream) up.nextAt = Math.max(up.nextAt + STREAM_GAP_MS, performance.now() - 5 * STREAM_GAP_MS);
@@ -478,6 +490,7 @@ class CloudPet extends EventTarget {
       if (this._up === up && (up.pos >= up.data.length || up.cut)) {
         const dataSec = (performance.now() - up.dataAt) / 1000;
         if (up.stream) this.streamRate = Math.round(up.pos / dataSec);
+        else if (dataSec > 3) this.uploadRate = Math.round(up.pos / dataSec);
         const since = this._idles;
         await this._write('cmd', [1]);   // finish upload
         await this._waitIdles(since, 1);

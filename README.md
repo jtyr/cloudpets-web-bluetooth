@@ -18,10 +18,11 @@ to the toy over Bluetooth.
 - Bluetooth runs **phone-to-toy, entirely in the browser** (Web Bluetooth). The
   server never touches Bluetooth.
 - A **simple view** for everyday use: connect, record and send the message to
-  the slot the paw plays (the heart then blinks to announce it), or name it and
-  save it in the message library for later. Messages can also be recorded
-  without the toy nearby, e.g. by family far away. The heart light and the
-  volume (in percent) are one tap away.
+  the slot the paw plays (the heart then blinks to announce it), or save it in
+  the message library for later. The last sent message is kept in the library as
+  well (`last-sent-slot-2`), until the next one replaces it. An upload shows how
+  long it takes. Messages can also be recorded without the toy nearby, e.g. by
+  family far away. The heart light and the volume (in percent) are one tap away.
 - An **advanced view** (`/#advanced`) with the message library on the server:
   record messages or add audio files in any format, listen to, rename, download
   or delete them, upload any of them to any slot or stream it, play slots,
@@ -124,7 +125,7 @@ authenticating proxy.
 | `GET` | `/healthz` | health check |
 | `POST` | `/encode` | body: any audio; returns the CloudPets `.au` |
 | `GET` | `/api/files` | JSON list of stored messages (name, size, seconds, mtime) |
-| `POST` | `/api/files?name=NAME` | store a message: `.au` as is, other audio is encoded |
+| `POST` | `/api/files?name=NAME` | store a message: `.au` as is, other audio is encoded; `&replace=1` overwrites one with the same name |
 | `GET` | `/api/files/NAME` | `.au` bytes (`?download=1` as attachment, `?format=wav` decoded) |
 | `PATCH` | `/api/files/NAME?name=NEW` | rename a stored message |
 | `DELETE` | `/api/files/NAME` | delete a stored message |
@@ -218,6 +219,7 @@ the GitHub release and the multi-platform image in GHCR.
 | Upload stalls or drops | Fresh batteries; keep the phone within about 1 m. |
 | Upload fails with Bluetooth headphones on | Pause the music or disconnect them (see below). |
 | Something failed in the simple view | Open the advanced view and check the log. |
+| A message plays scrambled | Upload it again. |
 | Nothing plays from the chosen slot | Try the adjacent slot; the paw usually plays slot 2. |
 | The toy reacts but plays nothing | Switch it off and on, then connect again. |
 | A streamed message sounds choppy | Keep the phone close; disconnect Bluetooth headphones. |
@@ -236,11 +238,15 @@ of the toy copes badly with dropped slots. If uploads fail, pause the music or
 disconnect the headphones; playing slots and the heart light usually work either
 way.
 
-Limits: 5 slots and 40 seconds per message by default (`CP_MAX_SEC`). A message
-of 60 seconds played fine from slot 5; whether one that long spills over into
-the next slot was not tested for the others. The audio is a constant 16 kbit/s
-(about 2 KB/s) and an upload runs at up to about 780 B/s, so it takes a bit
-under three times the length of the message.
+Limits: 40 seconds per message by default (`CP_MAX_SEC`). The slots 2 to 5 of a
+toy hold at least 65 seconds each: messages of that length in all four of them
+played to the end without damaging each other. That is also the most the header
+of the audio format can describe (65.5 seconds), so longer ones were not tested.
+The audio is a constant 16 kbit/s (about 2 KB/s) and an upload runs at up to
+about 780 B/s, so it takes a bit under three times the length of the message.
+
+The toy does not report whether the audio arrived intact, and on rare occasions
+an upload without any error plays scrambled. Uploading the message again helps.
 
 ## Technical reference
 

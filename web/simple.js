@@ -297,7 +297,6 @@ const Simple = (() => {
     if (discard) return;
     blob = new Blob(chunks, { type: chunks[0] ? chunks[0].type : 'audio/webm' });
     $('preview').src = URL.createObjectURL(blob);
-    $('name').value = '';
     showStep('review');
     say(pet.connected ? 'Have a listen! Then send it to your toy.' : 'Have a listen! Then save it or send it.');
     refresh();
@@ -335,8 +334,9 @@ const Simple = (() => {
     }
     say('Sending to your toy…');
     try {
-      const label = $('name').value.trim() || 'Message ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+      const label = 'Message ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
       await App.upload(new Uint8Array(auBuf), PAW_SLOT, label);
+      await keepSent(auBuf);
       // Blink the heart so the child knows there is a new message.
       pet.led('slow').catch(() => {});
       done('All done! 🎉 Press the paw to hear it.');
@@ -346,6 +346,17 @@ const Simple = (() => {
       }
     }
     sending = false; refresh();
+  }
+
+  // The last sent message is also kept in the library, to listen to it or to
+  // download it; the next one replaces it (unless it was renamed). It is on
+  // the toy already, so a failure is only logged.
+  async function keepSent(auBuf) {
+    try {
+      const resp = await fetch(`api/files?name=last-sent-slot-${PAW_SLOT}&replace=1`, { method: 'POST', body: auBuf });
+      if (!resp.ok) throw new Error((await resp.text()) || resp.statusText);
+      App.log('Saved ' + (await resp.json()).name, 'ok');
+    } catch (e) { App.log('Could not keep the message in the library: ' + (e.message || e), 'warn'); }
   }
 
   /* ---------- save to the message library on the server ---------- */
@@ -358,7 +369,7 @@ const Simple = (() => {
     saving = true; refresh();
     say('Saving your message…');
     try {
-      const name = $('name').value.trim() || defaultName();
+      const name = defaultName();
       const resp = await fetch('api/files?name=' + encodeURIComponent(name), { method: 'POST', body: blob });
       if (!resp.ok) throw new Error((await resp.text()) || resp.statusText);
       const info = await resp.json();
@@ -394,8 +405,12 @@ const Simple = (() => {
     if (!$('volpop').contains(e.target) && e.target !== $('volbtn')) show('volpop', false);
   });
   pet.addEventListener('volume', renderVolume);
-  pet.addEventListener('upload', e => show('prog', e.detail.active));
-  pet.addEventListener('progress', e => { $('prog').max = e.detail.total; $('prog').value = e.detail.done; });
+  pet.addEventListener('upload', e => show('progbox', e.detail.active));
+  pet.addEventListener('progress', e => {
+    $('prog').max = e.detail.total;
+    $('prog').value = e.detail.done;
+    $('progtext').textContent = App.progressText(e.detail);
+  });
   App.events.addEventListener('view', e => { if (e.detail.view !== 'simple') stopRecord(); });
   bindHeartToggles($('heart'), pet);
   renderVolume();

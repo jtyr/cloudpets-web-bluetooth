@@ -92,12 +92,7 @@
   #simple .send    { background: #2bb673; }
   #simple .ghost   { background: var(--ghost); font-size: 1rem; padding: 12px 20px; }
   #simple .timer { font-size: 2.2rem; font-weight: 800; color: #e03b6b; font-variant-numeric: tabular-nums; }
-  #simple .saverow { display: flex; gap: 8px; width: min(300px, 88vw); }
-  #simple .saverow input {
-    flex: 1; min-width: 0; font: inherit; font-size: 1rem; padding: 10px 14px; border-radius: 999px;
-    border: 1px solid var(--chip-border); background: var(--chip); color: var(--fg);
-  }
-  #simple .saverow button { padding: 10px 16px; font-size: 1rem; background: #6c8cff; flex: 0 0 auto; }
+  #simple .save    { background: #6c8cff; font-size: 1rem; padding: 12px 20px; }
   /* volume: a speaker button in the top-left corner opens a small popup */
   #simple .volbtn {
     position: fixed; z-index: 10; top: calc(10px + env(safe-area-inset-top)); left: calc(12px + env(safe-area-inset-left));
@@ -161,6 +156,7 @@
   #simple .chip.blink[aria-pressed=true] { animation: blink var(--rate) ease-in-out infinite; }
   @keyframes blink { 50% { background: #b8395f; } }
   #simple progress { width: 240px; height: 16px; }
+  .progbox { font-size: .85rem; color: var(--muted); font-variant-numeric: tabular-nums; }
   #simple audio { width: min(280px, 85vw); }
 
   /* ===================== advanced view ===================== */
@@ -281,14 +277,14 @@
     <div id="s-sendstep" class="step hidden">
       <audio id="s-preview" controls></audio>
       <button id="s-sendbtn" class="send" onclick="Simple.send()">Send to your toy 🧸</button>
-      <div class="saverow">
-        <input type="text" id="s-name" placeholder="Name to save it" autocomplete="off" maxlength="64" onfocus="this.select()">
-        <button id="s-savebtn" onclick="Simple.save()">💾 Save</button>
-      </div>
+      <button id="s-savebtn" class="save" onclick="Simple.save()">💾 Save for later</button>
       <button class="ghost" onclick="Simple.again()">↺ Record again</button>
     </div>
 
-    <progress id="s-prog" class="hidden" value="0" max="100"></progress>
+    <div id="s-progbox" class="progbox hidden">
+      <progress id="s-prog" value="0" max="100"></progress>
+      <div id="s-progtext"></div>
+    </div>
   </main>
 
   <main id="s-games" class="hidden">
@@ -367,7 +363,10 @@
           <button id="a-streambtn" onclick="Adv.streamSelected()" disabled title="Play the message on the toy while it is sent (uses slot 1)">📡 Stream</button>
           <button id="a-clearbtn" onclick="Adv.clearSlot()" disabled title="Empty the chosen slot (2 to 5) of the toy">🧹 Clear slot</button>
         </div>
-        <progress id="a-prog" class="hidden" value="0" max="100"></progress>
+        <div id="a-progbox" class="progbox hidden">
+          <progress id="a-prog" value="0" max="100"></progress>
+          <div id="a-progtext"></div>
+        </div>
       </div>
 
       <div class="card">

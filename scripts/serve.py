@@ -11,7 +11,9 @@ provides a small API:
   GET    /api/files               -> JSON list of stored messages
   POST   /api/files?name=NAME     -> store a message; the body is either a
                                      CloudPets .au (stored as is) or any audio
-                                     ffmpeg can read (encoded first)
+                                     ffmpeg can read (encoded first);
+                                     a taken name gets a suffix, or with
+                                     &replace=1 its message is replaced
   GET    /api/files/NAME          -> the .au bytes (?download=1 to save it)
   GET    /api/files/NAME?format=wav  -> decoded WAV for playback in a browser
   PATCH  /api/files/NAME?name=NEW -> rename a stored message (JSON info back)
@@ -322,8 +324,9 @@ def rename_file(old: str, raw_new: str) -> dict:
     return file_info(target)
 
 
-def store_file(name: str, data: bytes) -> dict:
-    name = unique_name(name)
+def store_file(name: str, data: bytes, replace: bool = False) -> dict:
+    if not replace:
+        name = unique_name(name)
     fd, tmp = tempfile.mkstemp(dir=DATA, prefix=".upload-")
     try:
         with os.fdopen(fd, "wb") as f:
@@ -454,7 +457,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 "recording-%Y%m%d-%H%M%S.au"
             )
             data = raw if is_au(raw) else encode_audio(raw)
-            self._json(201, store_file(name, data))
+            replace = query.get("replace", [""])[0] == "1"
+            self._json(201, store_file(name, data, replace))
         elif path == "/api/log":
             self._client_log()
         else:
