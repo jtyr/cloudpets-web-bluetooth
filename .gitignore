@@ -13,6 +13,8 @@ data/
 # Local audio files
 *.au
 *.wav
+# ...except the generated clips of the games
+!web/games/**/*.au
 
 # Local Task settings
 .env
