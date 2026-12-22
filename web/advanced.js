@@ -69,7 +69,7 @@ const Adv = (() => {
     $('saveupbtn').disabled = !(c && !busy && recBlob);
     for (const id of ['playbtn', 'renbtn', 'dlbtn', 'delbtn']) $(id).disabled = !selected;
     document.querySelectorAll('#advanced .needconn').forEach(b => { b.disabled = !c; });
-    // While the toy plays, only Stop stays usable; stopping during an upload
+    // While the toy plays or records, only Stop stays usable; stopping during an upload
     // makes the toy disconnect.
     $('stopbtn').disabled = !c || pet.uploading;
     document.querySelectorAll('#advanced .needidle').forEach(b => {
@@ -299,9 +299,32 @@ const Adv = (() => {
     p.catch(e => log('Play failed: ' + e.message, 'err'));
   }
   function recordMic() { pet.recordMic().catch(e => log('Record failed: ' + e.message, 'err')); }
-  function toggleGameMode() {
-    const walking = Games.status.id === 'walk' && Games.status.state !== 'idle';
-    (walking ? Games.stop() : Games.start('walk')).catch(e => log(e.message, 'err'));
+  // The button shows a recording that is running; Stop ends it.
+  let micTimer = 0;
+  function renderMic() {
+    clearInterval(micTimer);
+    const b = $('micbtn'), t0 = Date.now();
+    b.classList.toggle('recording', pet.recording);
+    if (!pet.recording) { b.textContent = '● Toy mic → slot 1'; refresh(); return; }
+    const tick = () => {
+      const s = Math.floor((Date.now() - t0) / 1000);
+      b.textContent = `● Recording… ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    };
+    tick();
+    micTimer = setInterval(tick, 250);
+    refresh();
+  }
+  // The heart: the slider sets the blink speed, right away while it blinks.
+  const blinking = () => pet.connected && pet.ledMode !== 'on' && pet.ledMode !== 'off';
+  function heart(mode) {
+    pet.led(mode, mode === 'blink' ? +$('blink').value : undefined)
+      .catch(e => log('LED failed: ' + (e.message || e), 'err'));
+  }
+  function toggleBlink() { heart(blinking() ? 'off' : 'blink'); }
+  function setBlink() { if (blinking()) heart('blink'); }
+  function renderBlink() {
+    $('blinkbtn').setAttribute('aria-pressed', String(blinking()));
+    if (blinking()) { $('blink').value = pet.ledPeriod; $('blinkval').textContent = pet.ledPeriod; }
   }
   function toggleMode() { App.setGameMode(!pet.gameMode).catch(() => {}); }
   // Slot buttons show what was last uploaded to each slot.
@@ -321,8 +344,6 @@ const Adv = (() => {
   }
   function renderVolume() { $('volume').value = pet.volume; $('volval').textContent = String(pet.volume); }
   function renderGameMode() {
-    const st = Games.status;
-    $('gamebtn').setAttribute('aria-pressed', String(pet.connected && st.id === 'walk' && st.state !== 'idle'));
     $('modebtn').setAttribute('aria-pressed', String(pet.connected && pet.gameMode));
   }
 
@@ -337,14 +358,15 @@ const Adv = (() => {
   pet.addEventListener('playing', refresh);
   pet.addEventListener('connected', refresh);
   pet.addEventListener('disconnected', () => { renderGameMode(); refresh(); });
+  pet.addEventListener('recording', renderMic);
   pet.addEventListener('volume', renderVolume);
   pet.addEventListener('gamemode', renderGameMode);
-  App.events.addEventListener('game', renderGameMode);
   App.events.addEventListener('slots', renderSlots);
   pet.addEventListener('connecting', refresh);
   pet.addEventListener('upload', e => { show('prog', e.detail.active); refresh(); });
   pet.addEventListener('progress', e => { $('prog').max = e.detail.total; $('prog').value = e.detail.done; });
   bindHeartToggles($('heart'), pet);
+  for (const ev of ['connected', 'disconnected', 'led']) pet.addEventListener(ev, renderBlink);
   initLogResize();
   renderVolume();
   renderSlots();
@@ -352,7 +374,7 @@ const Adv = (() => {
 
   return {
     toggleConnect, playSelected, uploadSelected, streamSelected, renameSelected, downloadSelected, deleteSelected, addFile,
-    toggleRecord, saveRecording, discardRecording, play, recordMic, toggleGameMode, toggleMode, clearLog,
+    toggleRecord, saveRecording, discardRecording, play, recordMic, toggleBlink, setBlink, toggleMode, clearLog,
     pickFile: () => $('file').click(),
   };
 })();

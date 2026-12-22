@@ -27,9 +27,13 @@ to the toy over Bluetooth.
   or delete them, upload any of them to any slot or stream it, play slots,
   switch the game mode, control the heart light and volume, and watch a log
   (resizable, at the bottom of the screen).
-- **Games** played with the toy's paws: a capital cities **quiz** (the toy asks,
-  the red and the blue paw answer) and a **paw walk** through the messages in
-  all five slots. The screen shows the paws and every press.
+- **Games** played with the toy's paws: **quizzes** about capital cities and
+  simple maths (the toy asks, the red and the blue paw answer) and a **paw
+  walk** through the messages in the slots (slot 1 is optional). The screen
+  shows the paws and every press. In a quiz the heart is on while the toy talks,
+  blinks slowly when it waits for an answer, blinks fast for a right one and
+  stays dark for a wrong one. The cog wheel of a game shows its options, e.g.
+  addition or subtraction, and starred games are listed first.
 - **Streaming**: the toy can play audio while it arrives, without storing it in
   one of the message slots. The quiz speaks this way, so it starts at once and
   leaves the messages alone.
@@ -44,7 +48,7 @@ to the toy over Bluetooth.
 
 | Messages | Games | Advanced view |
 | --- | --- | --- |
-| ![Simple view: record button and heart light toggles](docs/screenshot-simple.png) | ![Games: the paws, paw walk and the capital cities quiz](docs/screenshot-games.png) | ![Advanced view: message library, upload, toy controls, game mode and log](docs/screenshot-advanced.png) |
+| ![Simple view: record button and heart light toggles](docs/screenshot-simple.png) | ![Games: a running quiz with the paws](docs/screenshot-games.png) | ![Advanced view: message library, upload, toy controls, game mode and log](docs/screenshot-advanced.png) |
 
 ## Quick start
 
@@ -160,7 +164,8 @@ pre-commit install
 ### Quizzes
 
 A quiz is a JSON file in `games/`: the questions with their answer (`red` or
-`blue`), the replies and the texts for each score. The spoken clips are
+`blue`), the replies and the texts for each score. Questions can be split into
+topics, which become options of the game. The spoken clips are
 generated once with [ElevenLabs](https://elevenlabs.io/) and stored in
 `web/games/`, so neither the image build nor the server needs an API key:
 
@@ -314,13 +319,14 @@ States:
 | `[1]` | finish upload |
 | `[2]` | start download |
 | `[8, 1, N]` | play slot N (`N = 0` stops) |
-| `[8, 2]` | record from the microphone to slot 1 |
+| `[8, 2]` | record from the microphone to slot 1 until stopped (reports no state) |
 | `[11, on]` | game mode on (`1`) or off (`0`) |
 | `[12, loops, ms]` | play slot 2 `loops` times, `ms` = clip length (both u16 LE) |
 
 `led`: `[mode, ms_lo, ms_hi, 100, 0]` (mode 0 off / 1 on / 2 blink). The
 original app blinked every 500 ms to announce a new message; this app uses
-1000 ms for the slow blink and 250 ms for the fast blink.
+1000 ms for the slow blink and 250 ms for the fast blink, and the advanced view
+any period from 100 to 3000 ms.
 `volume`: `[0, level]` (0-255; the original app mapped the phone's media
 volume onto the whole range). `config`: the setup string (model and setup
 date); the original app wrote it during setup.

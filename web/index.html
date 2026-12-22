@@ -122,11 +122,17 @@
   #simple .game .icon { font-size: 1.8rem; grid-row: span 2; }
   #simple .game .title { font-weight: 800; }
   #simple .game .desc { font-size: .85rem; color: var(--muted); grid-column: 2; }
-  #simple .game button { grid-row: span 2; grid-column: 3; padding: 10px 16px; font-size: .95rem; background: #2bb673; }
+  #simple .game .ctl { grid-row: 1 / span 2; grid-column: 3; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  #simple .game button { padding: 10px 16px; font-size: .95rem; background: #2bb673; }
+  #simple .game .tools { display: flex; }
+  #simple .game button.tool { padding: 4px 9px; font-size: 1.15rem; line-height: 1.3; color: var(--chip-fg); background: transparent; box-shadow: none; }
+  #simple .game button.cog[aria-expanded=true] { background: var(--ghost); color: #fff; }
   #simple .game button.stop { background: #e03b6b; }
   #simple .game.active { outline: 3px solid #ff5d8f; }
-  #simple .game .opt { grid-column: 2 / span 2; font-size: .85rem; color: var(--muted); display: flex; gap: 6px; align-items: center; }
-  #simple .game .opt input { accent-color: #ff5d8f; width: 18px; height: 18px; }
+  #simple .game button.star.on { color: #f5a623; }
+  #simple .game .opts { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 10px; margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--chip-border); }
+  #simple .game .opts label { font-size: .9rem; color: var(--fg); display: flex; gap: 8px; align-items: center; }
+  #simple .game .opts input { accent-color: #ff5d8f; width: 20px; height: 20px; margin: 0; }
   #simple .gamestatus { font-weight: 700; color: var(--fg); min-height: 1.3em; }
   /* the toy's paws, as seen from the front: red on the left */
   #simple .paws { display: flex; gap: 48px; justify-content: center; }
@@ -199,6 +205,7 @@
   #advanced .slots button { padding-inline: 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; }
   #advanced .slotlabel { display: block; max-width: 100%; font-size: .68rem; opacity: .75; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #advanced label { font-size: .85rem; color: var(--muted); }
+  #advanced #a-micbtn.recording { opacity: 1; color: #fff; background: #e03b6b; font-variant-numeric: tabular-nums; }
   #advanced input[type=range] { width: 100%; }
   #advanced select, #advanced input[type=text] {
     font: inherit; font-size: 1rem; padding: 9px 10px; border-radius: 8px;
@@ -286,10 +293,14 @@
   <main id="s-games" class="hidden">
     <div id="s-gamestatus" class="gamestatus"></div>
     <button id="s-gconnect" class="big connect" onclick="Simple.connect()">Tap to connect to your toy</button>
+    <!-- Takes the space of the button below it on the Messages screen, so that
+         the connect button is at the same spot on both. -->
+    <button id="s-gspace" class="ghost" style="visibility:hidden" disabled aria-hidden="true">🎤 Record now, send later</button>
     <div id="s-paws" class="paws hidden">
       <div id="s-paw-record" class="paw red" role="img" aria-label="Red paw"><svg viewBox="0 0 64 64" aria-hidden="true"><ellipse cx="32" cy="42" rx="17" ry="14"/><ellipse cx="10" cy="28" rx="6" ry="8"/><ellipse cx="23" cy="14" rx="6.5" ry="9"/><ellipse cx="41" cy="14" rx="6.5" ry="9"/><ellipse cx="54" cy="28" rx="6" ry="8"/></svg></div>
       <div id="s-paw-play" class="paw blue" role="img" aria-label="Blue paw"><svg viewBox="0 0 64 64" aria-hidden="true"><ellipse cx="32" cy="42" rx="17" ry="14"/><ellipse cx="10" cy="28" rx="6" ry="8"/><ellipse cx="23" cy="14" rx="6.5" ry="9"/><ellipse cx="41" cy="14" rx="6.5" ry="9"/><ellipse cx="54" cy="28" rx="6" ry="8"/></svg></div>
     </div>
+    <button id="s-starsonly" class="chip hidden" aria-pressed="false" onclick="Simple.toggleOnlyStars()">★ Only starred</button>
     <div id="s-gamelist" class="games"></div>
     <div id="s-gamenote" class="gamenote"></div>
   </main>
@@ -369,20 +380,22 @@
         </div>
         <div class="row" style="margin-top:8px">
           <button class="danger needconn" id="a-stopbtn" onclick="Adv.play(0)">■ Stop</button>
-          <button class="needidle" onclick="Adv.recordMic()">● Toy mic → slot 1</button>
+          <button id="a-micbtn" class="needidle" onclick="Adv.recordMic()">● Toy mic → slot 1</button>
         </div>
         <h3>Game mode</h3>
         <div class="row">
           <button id="a-modebtn" class="needconn" aria-pressed="false" onclick="Adv.toggleMode()">🎮 Game mode</button>
-          <button id="a-gamebtn" class="needconn" aria-pressed="false" onclick="Adv.toggleGameMode()">🐾 Paw walk</button>
         </div>
-        <div class="hint">In game mode the paws only report presses (see the log) and the page decides what plays. Paw walk: the blue paw plays the next slot and the red paw the previous one, while this page stays open. More games are on the Games screen of the simple view.</div>
+        <div class="hint">In game mode the paws only report presses (see the log) and the page decides what plays. The games are on the Games screen of the simple view.</div>
         <h3>Heart</h3>
         <div id="a-heart" class="row">
           <button data-led="on">❤️ On</button>
-          <button data-led="slow">Slow blink</button>
-          <button data-led="fast">Fast blink</button>
+          <button id="a-blinkbtn" class="needconn" aria-pressed="false" onclick="Adv.toggleBlink()">Blink</button>
         </div>
+        <label for="a-blink" style="display:block;margin-top:8px">Blink every <span id="a-blinkval">500</span> ms</label>
+        <input type="range" id="a-blink" class="needconn" min="100" max="3000" step="50" value="500"
+               oninput="document.getElementById('a-blinkval').textContent = this.value"
+               onchange="Adv.setBlink()">
         <h3>Volume: <span id="a-volval">100</span></h3>
         <input type="range" id="a-volume" class="needconn" min="0" max="255" value="100"
                oninput="document.getElementById('a-volval').textContent = this.value"

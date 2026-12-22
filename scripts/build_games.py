@@ -18,8 +18,10 @@ Quiz definition:
     "wrong": "spoken after a wrong answer (then the next question)",
     "wrong_retry": "spoken after a wrong answer when the child may try again",
     "scores": ["score 0 text", ..., "score <rounds> text"],
-    "questions": [{"text": "...", "answer": "blue" | "red"}, ...]
+    "topics": [{"id": "...", "label": "...", "default": true}, ...],
+    "questions": [{"text": "...", "answer": "blue" | "red", "topic": "..."}, ...]
   }
+Topics are optional: the player chooses which of them the questions come from.
 The blue paw is the toy's "play" paw, the red one its "record" paw.
 """
 
@@ -154,6 +156,16 @@ def build_quiz(sp, path, out_dir, old, new, force):
         raise SystemExit(f"{path}: needs at least {rounds} questions")
     if len(spec["scores"]) != rounds + 1:
         raise SystemExit(f"{path}: needs {rounds + 1} score texts (0..{rounds})")
+    topics = spec.get("topics", [])
+    for t in topics:
+        if sum(q.get("topic") == t["id"] for q in questions) < rounds:
+            raise SystemExit(
+                f"{path}: topic {t['id']} needs at least {rounds} questions"
+            )
+    if topics and any(
+        q.get("topic") not in {t["id"] for t in topics} for q in questions
+    ):
+        raise SystemExit(f"{path}: every question needs one of the topics")
     os.makedirs(os.path.join(out_dir, qid), exist_ok=True)
 
     def clip(name: str, text: str) -> str:
@@ -185,9 +197,12 @@ def build_quiz(sp, path, out_dir, old, new, force):
         "scores": [clip(f"score-{i}", t) for i, t in enumerate(spec["scores"])],
         "questions": [
             {"file": clip(f"q{i + 1:02d}", q["text"]), "answer": PAWS[q["answer"]]}
+            | ({"topic": q["topic"]} if topics else {})
             for i, q in enumerate(questions)
         ],
     }
+    if topics:
+        entry["topics"] = topics
     if spec.get("wrong_retry"):
         entry["wrong_retry"] = clip("wrong-retry", spec["wrong_retry"])
     # Remove the clips of questions that were taken out of the definition.

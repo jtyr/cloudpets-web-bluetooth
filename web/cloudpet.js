@@ -8,7 +8,7 @@
 // Events: log {msg, level}, connecting {active}, connected, disconnected,
 // state {state, name}, playing {slot}, led {mode}, upload {active},
 // progress {done, total}, volume {level}, gamemode {on},
-// paw {button: 'play'|'record'} (only in game mode).
+// recording {active}, paw {button: 'play'|'record'} (only in game mode).
 //
 // The protocol details follow the original CloudPets Android app (2.3.3).
 'use strict';
@@ -43,11 +43,10 @@ const CMD_LOOP_PLAYBACK = 12;  // [12, loops u16le, length_ms u16le]; 1 loop of 
 function ledCommand(mode, periodMs = 0) {
   return [mode, periodMs & 0xff, (periodMs >> 8) & 0xff, 100, 0];
 }
+const CLOUDPET_BLINK_MS = { slow: 1000, fast: 250 };
 const CLOUDPET_LED = {
   off:  ledCommand(0),
   on:   ledCommand(1),
-  slow: ledCommand(2, 1000),
-  fast: ledCommand(2, 250),
 };
 
 // Abort an upload when the toy stops asking for data for this long.
@@ -90,6 +89,9 @@ const AUTO_STOP_EXTRA_MS = 800;
 // after this long, and never consider the toy busy for longer than the max.
 const PLAY_START_TIMEOUT_MS = 2500;
 const PLAY_MAX_MS = 60000;
+// The toy does not report a recording started from here, nor does it end one:
+// a forgotten recording is stopped after this long.
+const RECORD_MAX_MS = 40000;
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -104,6 +106,7 @@ class CloudPet extends EventTarget {
     this._playSeen = false;
     this._playTimers = [];
     this.state = 0;
+    this.ledPeriod = 500;      // of the last blinking, in ms
     this.ledMode = 'off';
     this.gameMode = false;
     this.volume = 100;
@@ -123,8 +126,9 @@ class CloudPet extends EventTarget {
   static get available() { return !!navigator.bluetooth; }
   get uploading() { return !!this._up; }
   get streaming() { return !!(this._up && this._up.stream); }
-  // Busy: uploading, or playing (started here or by pressing the paw).
-  get busy() { return this.uploading || !!this.playing || this.state === CLOUDPET_STATE.PLAYBACK; }
+  get recording() { return !!this._recordAt; }   // toy microphone, started here
+  // Busy: uploading, recording, or playing (started here or by pressing the paw).
+  get busy() { return this.uploading || this.recording || !!this.playing || this.state === CLOUDPET_STATE.PLAYBACK; }
 
   _emit(type, detail) { this.dispatchEvent(new CustomEvent(type, { detail })); }
   _log(msg, level = '') { this._emit('log', { msg, level }); }
@@ -204,6 +208,7 @@ class CloudPet extends EventTarget {
     this.state = 0;
     if (this.gameMode) { this.gameMode = false; this._emit('gamemode', { on: false }); }
     this._setPlaying(0);
+    this._endRecording();
     this._finishUpload(new Error('toy disconnected'));
     if (was) { this._log('Disconnected', 'warn'); this._emit('disconnected'); }
   }
@@ -212,6 +217,10 @@ class CloudPet extends EventTarget {
     const s = value.getUint8(0);
     this.state = s;
     if (s === CLOUDPET_STATE.IDLE && !initial) this._idles++;
+    // Something else is going on now (e.g. a paw was pressed), so the
+    // recording is over. Reports caused by our own commands do not count.
+    if (this.recording && (s === CLOUDPET_STATE.IDLE || s === CLOUDPET_STATE.PLAYBACK) &&
+        performance.now() - (this._cmdAt || 0) > OWN_COMMAND_MS) this._endRecording();
     const paw = s === CLOUDPET_STATE.GAME_PLAY_PAW ? 'play' : s === CLOUDPET_STATE.GAME_RECORD_PAW ? 'record' : '';
     // In game mode a playback can be reported as the paw state, not PLAYBACK.
     if (this.playing && (s === CLOUDPET_STATE.PLAYBACK || (paw && this._playSent))) this._playSeen = true;
@@ -292,7 +301,7 @@ class CloudPet extends EventTarget {
   upload(bytes, playSlot, { stream = false } = {}) {
     if (!this.connected) return Promise.reject(new Error('not connected'));
     if (this._up) return Promise.reject(new Error('an upload is already in progress'));
-    if (this.busy) return Promise.reject(new Error('the toy is playing; stop it first'));
+    if (this.busy) return Promise.reject(new Error('the toy is playing or recording; stop it first'));
     if (playSlot >= 3 && bytes.length > SMALL_SLOT_MAX_BYTES) {
       const sec = ((bytes.length - 32) / 2000).toFixed(1);
       return Promise.reject(new Error(`${sec} s is too long for slot ${playSlot} (it holds about 8 s); use slot 2 for longer messages`));
@@ -388,6 +397,7 @@ class CloudPet extends EventTarget {
     const run = (async () => {
       const since = this._idles;
       await this._write('cmd', [8, 1, 0]);
+      this._endRecording();
       await this._waitIdles(since, 1);
     })();
     this._stopping = run.catch(() => {});
@@ -511,6 +521,7 @@ class CloudPet extends EventTarget {
     try { await this._write('cmd', [8, 1, slot]); }
     catch (e) { this._setPlaying(0); throw e; }
     this._playSent = true;
+    this._endRecording();   // playing or stopping ends it
     this._log(slot ? 'play slot ' + slot : 'stop');
   }
 
@@ -536,11 +547,33 @@ class CloudPet extends EventTarget {
     this._setPlaying(0);
     await this._stop().catch(() => {});   // fails when disconnected
   }
-  async recordMic() { await this._write('cmd', [8, 2]); this._log('toy microphone → slot 1'); }
-  async led(mode) {
-    await this._write('led', CLOUDPET_LED[mode]);
+  // Record with the toy's microphone to slot 1 until stopped (play(0)).
+  async recordMic() {
+    if (this.busy) throw new Error('the toy is busy; stop it first');
+    await this._write('cmd', [8, 2]);
+    delete this.slotSeconds[1];
+    this._recordAt = performance.now();
+    this._recordTimer = setTimeout(() => {
+      this._log('recording stopped: it reached the maximum length');
+      this._stop().catch(() => {});
+    }, RECORD_MAX_MS);
+    this._log('toy microphone → slot 1');
+    this._emit('recording', { active: true });
+  }
+  _endRecording() {
+    if (!this.recording) return;
+    clearTimeout(this._recordTimer);
+    this.slotSeconds[1] = Math.round((performance.now() - this._recordAt) / 100) / 10;
+    this._recordAt = 0;
+    this._log(`recorded ${this.slotSeconds[1]} s to slot 1`);
+    this._emit('recording', { active: false });
+  }
+  // mode: off, on, slow, fast, or blink with its own period.
+  async led(mode, periodMs = CLOUDPET_BLINK_MS[mode]) {
+    await this._write('led', CLOUDPET_LED[mode] || ledCommand(2, periodMs));
     this.ledMode = mode;
-    this._log('heart ' + mode);
+    if (periodMs) this.ledPeriod = periodMs;
+    this._log('heart ' + mode + (mode === 'blink' ? ` every ${periodMs} ms` : ''));
     this._emit('led', { mode });
   }
   async setVolume(level) {
@@ -567,7 +600,7 @@ class CloudPet extends EventTarget {
   async getVolume() { return (await this.chars.volume.readValue()).getUint8(1); }
 }
 
-// Wire up the three heart buttons (data-led="on|slow|fast") as exclusive
+// Wire up heart buttons (data-led="on|slow|fast") as exclusive
 // toggles: tapping the active one turns the heart off. Several sets of buttons
 // can be bound to the same toy; they all follow its current mode.
 function bindHeartToggles(root, pet) {

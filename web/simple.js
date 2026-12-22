@@ -13,7 +13,7 @@ const Simple = (() => {
   // Connecting works on both screens, so its messages show on both.
   const sayConnect = t => { say(t); connectSay = t; renderSay(); };
   function renderSay() {
-    if (screen === 'games') $('say').textContent = pet.connected ? 'Play a game with the paws!' : connectSay || 'Connect to your toy to play.';
+    if (screen === 'games') $('say').textContent = pet.connected ? 'Play a game with the paws!' : connectSay || Games.status.text || 'Connect to your toy to play.';
   }
   const show = (id, on) => $(id).classList.toggle('hidden', !on);
 
@@ -54,18 +54,70 @@ const Simple = (() => {
     renderGames();
   }
 
+  // Starred games come first; the list can be limited to them. Both are
+  // remembered on this phone.
+  const STARS_KEY = 'cp-game-stars', ONLY_KEY = 'cp-game-stars-only';
+  let stars = new Set(), onlyStars = false;
+  try {
+    stars = new Set(JSON.parse(localStorage.getItem(STARS_KEY)) || []);
+    onlyStars = localStorage.getItem(ONLY_KEY) === '1';
+  } catch (e) { /* start without stars */ }
+  function saveStars() {
+    try {
+      localStorage.setItem(STARS_KEY, JSON.stringify([...stars]));
+      localStorage.setItem(ONLY_KEY, onlyStars ? '1' : '0');
+    } catch (e) { /* ignore */ }
+    renderGames();
+  }
+  function toggleStar(id) { if (!stars.delete(id)) stars.add(id); saveStars(); }
+  function toggleOnlyStars() { onlyStars = !onlyStars; saveStars(); }
+  // What to list: only the running game (so the paws stay in view), else the
+  // starred games and then, unless limited to them, the others.
+  function listedGames() {
+    const st = Games.status;
+    if (st.state !== 'idle') return Games.list.filter(g => g.id === st.id);
+    const starred = Games.list.filter(g => stars.has(g.id));
+    if (onlyStars && starred.length) return starred;
+    return [...starred, ...Games.list.filter(g => !stars.has(g.id))];
+  }
+
+  const openOptions = new Set();   // games whose options are unfolded
+  function renderOptions(g, active) {
+    const box = document.createElement('div');
+    box.className = 'opts';
+    for (const o of g.options) {
+      const label = document.createElement('label'), input = document.createElement('input');
+      input.type = 'checkbox';
+      input.checked = o.get();
+      input.disabled = active || !!(o.locked && o.locked());
+      input.onchange = () => { o.set(input.checked); renderGames(); };
+      label.append(input, ' ' + o.label);
+      box.append(label);
+    }
+    return box;
+  }
+
+  function startGame(id) {
+    window.scrollTo(0, 0);   // the list may have been scrolled
+    Games.start(id).catch(e => App.log(e.message, 'err'));
+  }
+
   function renderGames() {
     const st = Games.status, busy = st.state === 'loading' || st.state === 'ending';
     // Without a toy there is only the connect button. A game that is waiting
     // for a dropped toy to come back stays on the screen.
     const ready = pet.connected || st.state !== 'idle';
-    show('gconnect', !ready);
+    for (const id of ['gconnect', 'gspace']) show(id, !ready);
+    for (const id of ['gamestatus', 'gamenote']) show(id, ready);
     show('paws', st.state !== 'idle');
     show('gamelist', ready);
     renderSay();
     const list = $('gamelist');
     list.replaceChildren();
-    for (const g of Games.list) {
+    const anyStar = Games.list.some(g => stars.has(g.id));
+    show('starsonly', ready && st.state === 'idle' && anyStar);
+    $('starsonly').setAttribute('aria-pressed', String(onlyStars && anyStar));
+    for (const g of listedGames()) {
       const active = st.id === g.id && st.state !== 'idle';
       const card = document.createElement('div');
       card.className = 'game' + (active ? ' active' : '');
@@ -76,18 +128,33 @@ const Simple = (() => {
       btn.textContent = active ? 'Stop' : 'Play';
       btn.className = active ? 'stop' : '';
       btn.disabled = !pet.connected || (busy && !active) || (st.id && !active && st.state !== 'idle') || st.state === 'ending';
-      btn.onclick = () => (active ? Games.stop() : Games.start(g.id).catch(e => App.log(e.message, 'err')));
-      card.append(icon, btn, title, desc);
-      if (g.option) {
-        const label = document.createElement('label');
-        label.className = 'opt';
-        const box = document.createElement('input');
-        box.type = 'checkbox';
-        box.checked = g.option.get();
-        box.disabled = active;
-        box.onchange = () => g.option.set(box.checked);
-        label.append(box, ' ' + g.option.label);
-        card.appendChild(label);
+      btn.onclick = () => (active ? Games.stop() : startGame(g.id));
+      const ctl = document.createElement('div'); ctl.className = 'ctl';
+      ctl.append(btn);
+      card.append(icon, title, ctl, desc);
+      const tools = document.createElement('div'); tools.className = 'tools';
+      ctl.append(tools);
+      if (st.state === 'idle') {
+        const on = stars.has(g.id), star = document.createElement('button');
+        star.className = 'tool star' + (on ? ' on' : '');
+        star.textContent = on ? '★' : '☆';
+        star.title = on ? 'Remove the star' : 'Star this game';
+        star.setAttribute('aria-label', 'Star ' + g.title);
+        star.setAttribute('aria-pressed', String(on));
+        star.onclick = () => toggleStar(g.id);
+        tools.append(star);
+      }
+      if (g.options.length) {
+        const open = openOptions.has(g.id);
+        const cog = document.createElement('button');
+        cog.className = 'tool cog';
+        cog.textContent = '⚙';
+        cog.title = 'Options';
+        cog.setAttribute('aria-label', 'Options of ' + g.title);
+        cog.setAttribute('aria-expanded', String(open));
+        cog.onclick = () => { if (open) openOptions.delete(g.id); else openOptions.add(g.id); renderGames(); };
+        tools.append(cog);
+        if (open) card.append(renderOptions(g, active));
       }
       list.appendChild(card);
     }
@@ -316,6 +383,6 @@ const Simple = (() => {
 
   return {
     connect, recordLater, toggleRecord, again, send, save, volumeInput, volumeChange,
-    toggleVolume, showScreen,
+    toggleVolume, showScreen, toggleOnlyStars,
   };
 })();

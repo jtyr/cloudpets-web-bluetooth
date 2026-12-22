@@ -1,7 +1,8 @@
 // Games played with the toy's paws (in game mode the paws only report
 // presses and the page decides what the toy plays).
 //
-//   Games.list       -> [{id, icon, title, description}]
+//   Games.list       -> [{id, icon, title, description,
+//                         options: [{label, get(), set(on), locked?()}]}]
 //   Games.start(id), Games.stop()
 //   Games.status     -> {id, state: 'idle'|'loading'|'running'|'ending', text,
 //                        paws: {ready, mark: {button, right}}}
@@ -26,27 +27,47 @@ const Games = (() => {
     App.events.dispatchEvent(new CustomEvent('game', { detail: status }));
   }
 
-  /* ---------- Paw walk: the paws step through all five slots ---------- */
+  // A yes/no option of a game, remembered on this phone.
+  function option(key, label, preset) {
+    return {
+      label,
+      get() {
+        try { const v = localStorage.getItem(key); return v === null ? preset : v !== '0'; } catch (e) { return preset; }
+      },
+      set(on) {
+        try { localStorage.setItem(key, on ? '1' : '0'); } catch (e) { /* ignore */ }
+      },
+    };
+  }
+
+  /* ---------- Paw walk: the paws step through the messages in the slots ---------- */
+  // Slot 1 is left out by default: streaming and the toy's microphone use it.
+  const walkSlot1 = option('cp-walk-slot1', 'Include slot 1', false);
+
   function pawWalk() {
-    let slot = 0, queue = Promise.resolve();
+    const first = walkSlot1.get() ? 1 : 2, count = 5 - first + 1;
+    let slot = first, queue = Promise.resolve();
+    // The toy ignores a play command while it plays: stop it first. Quick
+    // presses skip straight to the last one.
+    function playSlot() {
+      const want = slot;
+      log(`paw walk → slot ${want}`);
+      queue = queue.then(async () => {
+        if (slot !== want || !current || current.id !== 'walk') return;
+        if (pet.busy) await pet.stopAndWait();
+        await pet.playInGame(want);
+      }).catch(e => log('Play failed: ' + (e.message || e), 'err'));
+    }
     return {
       id: 'walk',
       async start() {
         await App.setGameMode(true);
         setStatus('running', 'Red paw: previous message. Blue paw: next one.', { ready: true });
+        playSlot();
       },
       onPaw(button) {
-        const step = button === 'play' ? 1 : -1;
-        slot = ((slot || (step > 0 ? 0 : 1)) - 1 + step + 5) % 5 + 1;
-        const want = slot;
-        log(`paw walk → slot ${want}`);
-        // The toy ignores a play command while it plays: stop it first. Quick
-        // presses skip straight to the last one.
-        queue = queue.then(async () => {
-          if (slot !== want || !current || current.id !== 'walk') return;
-          if (pet.busy) await pet.stopAndWait();
-          await pet.playInGame(want);
-        }).catch(e => log('Play failed: ' + (e.message || e), 'err'));
+        slot = first + (slot - first + (button === 'play' ? 1 : -1) + count) % count;
+        playSlot();
       },
       async stop() { if (pet.connected) await App.setGameMode(false).catch(() => {}); },
     };
@@ -58,21 +79,32 @@ const Games = (() => {
   // Below this rate (B/s) the toy runs out of sound between two blocks.
   const SLOW_STREAM = 1800;
 
-  // Quiz option: after a wrong answer, ask the same question again (only
-  // first-try answers count). Remembered per quiz.
-  const retryKey = id => 'cp-quiz-retry-' + id;
-  function getRetry(id) {
-    try { return localStorage.getItem(retryKey(id)) !== '0'; } catch (e) { return true; }
+  // Quiz option: by default a wrongly answered question is asked again (only
+  // first-try answers count).
+  const oneTryOption = id => option('cp-quiz-one-try-' + id, 'Only one try per question', false);
+
+  // One option per topic; the last one left cannot be switched off.
+  function topicOptions(def) {
+    const all = (def.topics || []).map(t => Object.assign(
+      option(`cp-quiz-topic-${def.id}-${t.id}`, t.label, t.default !== false), { topic: t.id }));
+    for (const o of all) o.locked = () => o.get() && all.filter(x => x.get()).length === 1;
+    return all;
   }
-  function setRetry(id, on) {
-    try { localStorage.setItem(retryKey(id), on ? '1' : '0'); } catch (e) { /* ignore */ }
+  // The questions of the chosen topics (all of them if nothing is chosen).
+  function chosenQuestions(def) {
+    const topics = topicOptions(def).filter(o => o.get()).map(o => o.topic);
+    return topics.length ? def.questions.filter(q => topics.includes(q.topic)) : def.questions;
   }
 
   function quiz(def) {
     let questions = [], index = 0, score = 0, waiting = false, aborted = false, retry = true, tries = 0, slow = false;
     const fetchAu = async file => new Uint8Array(await (await fetch('games/' + file)).arrayBuffer());
     // Stream a clip and wait until the toy has played it.
-    async function say(file) {
+    // The heart shows what is going on: steady while the toy talks, a slow
+    // blink when it waits for a paw (as for a new message), a fast one for a
+    // right answer and dark for a wrong one. It is set before the stream.
+    const heart = mode => pet.led(mode).catch(e => log('Heart failed: ' + (e.message || e), 'warn'));
+    async function say(file, led = 'on') {
       const bytes = await fetchAu(file);
       for (let attempt = 1; ; attempt++) {
         if (aborted) throw new Error('stopped');
@@ -83,6 +115,7 @@ const Games = (() => {
           if (!pet.gameMode) await App.setGameMode(true);
           if (pet.busy) await pet.stopAndWait();
           await pet.settle();
+          await heart(led);
           await pet.upload(bytes, 1, { stream: true });
           if (aborted) throw new Error('stopped');
           slow = pet.streamRate < SLOW_STREAM;
@@ -106,6 +139,8 @@ const Games = (() => {
       setStatus('running', `${where} · listen…`);
       log(`quiz: question ${index + 1} (answer: ${PAW_COLOR[q.answer]} paw)`);
       await say(q.file);
+      await heart('slow');
+      if (aborted) throw new Error('stopped');
       tries++;
       waiting = true;   // only now: presses during the question do not count
       setStatus('running', `${where} · your turn!${slow ? ' (Choppy sound? Disconnect Bluetooth headphones.)' : ''}`, { ready: true });
@@ -117,15 +152,15 @@ const Games = (() => {
     }
     async function finish() {
       setStatus('running', `You got ${score} of ${questions.length}!`);
-      await say(def.scores[score]);
+      await say(def.scores[score], 'fast');
       await Games.stop();
     }
     return {
       id: def.id,
       async start() {
         aborted = false; index = 0; score = 0; waiting = false; tries = 0;
-        retry = getRetry(def.id) && !!def.wrong_retry;
-        questions = [...def.questions].sort(() => Math.random() - 0.5).slice(0, def.rounds);
+        retry = !oneTryOption(def.id).get() && !!def.wrong_retry;
+        questions = [...chosenQuestions(def)].sort(() => Math.random() - 0.5).slice(0, def.rounds);
         await ask();
       },
       async onPaw(button) {
@@ -136,7 +171,7 @@ const Games = (() => {
         log(`quiz: ${PAW_COLOR[button] || button} paw, ${right ? 'correct' : 'wrong'}${tries > 1 ? ' (try ' + tries + ')' : ''}`);
         setStatus('running', `Question ${index + 1} of ${questions.length} · score ${score} · ${right ? 'correct!' : 'not quite'}`,
           { mark: { button, right } });
-        await say(right ? def.correct : retry ? def.wrong_retry : def.wrong);
+        await say(right ? def.correct : retry ? def.wrong_retry : def.wrong, right ? 'fast' : 'off');
         if (aborted) return;
         if (!right && retry) await ask(); else await next();
       },
@@ -154,7 +189,7 @@ const Games = (() => {
   const list = [{
     id: 'walk', icon: '🐾', title: 'Paw walk',
     description: 'The red paw plays the previous message, the blue paw the next one.',
-    make: pawWalk,
+    make: pawWalk, options: [walkSlot1],
   }];
   // The quizzes come from games/index.json, written by scripts/build_games.py.
   const ready = fetch('games/index.json')
@@ -163,10 +198,7 @@ const Games = (() => {
       for (const def of index.quizzes || []) {
         list.push({
           id: def.id, icon: def.icon || '❓', title: def.title, description: def.description, make: () => quiz(def),
-          option: def.wrong_retry ? {
-            label: 'Try again after a wrong answer',
-            get: () => getRetry(def.id), set: on => setRetry(def.id, on),
-          } : null,
+          options: [...topicOptions(def), ...(def.wrong_retry ? [oneTryOption(def.id)] : [])],
         });
       }
     })
