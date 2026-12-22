@@ -292,7 +292,7 @@ Device name prefix: `CloudPets`. Service and characteristics:
 | `audio_recv` | `...-0003-...` | download payload (notify) |
 | `state` | `...-0004-...` | state machine (notify/read) |
 | `data_req` | `...-0005-...` | upload flow control (notify) |
-| `config` | `...-0006-...` | model and setup date (read) |
+| `config` | `...-0006-...` | setup string: character and date (read/write) |
 | `led` | `...-0007-...` | heart LED (write) |
 | `volume` | `...-0008-...` | volume (write/read) |
 
@@ -348,23 +348,32 @@ Upload sequence:
    **twice**. Commands sent before the second report can make the toy drop the
    connection or stay silent.
 2. Write the start command and wait for `BUFFER_PRIME`.
-3. The toy asks for data in blocks (256 or 1024 bytes seen) with `data_req`
-   notifications (size in little-endian bytes 0-1). Answer each block on its
-   own with `audio_send` chunks of at most 20 bytes: a chunk that spans two
-   blocks corrupts the audio. Fill the last block up with `0x80`.
-4. Write `[1]`, wait for `IDLE` and set the game mode.
+3. The toy asks for data in blocks (first 1024 bytes, then 256 at a time) with
+   `data_req` notifications (size in little-endian bytes 0-1). Answer each block
+   on its own with `audio_send` chunks of at most 20 bytes: a chunk that spans
+   two blocks corrupts the audio. Fill the last block up with `0x80`.
+4. Write `[1]`, wait for `IDLE` and, after a pause of about 250 ms, set the game
+   mode. The toy rejects commands sent right after an upload.
 
-Do not send play or stop commands during an upload: the toy disconnects.
+Do not send play or stop commands during an upload: the toy disconnects. Do only
+one Bluetooth operation at a time, as Android rejects a second one while the
+first is still running.
 
-Uploads use confirmed writes, which reach up to about 770 B/s. Streaming to
-slot 1 has to keep up with the playback (2000 B/s), so it writes without
-response every 9 ms, except for every 128th and the last chunk. The original
-app wrote at least 14 ms apart in the same way for all uploads.
+Uploads use confirmed writes, which reach up to about 770 B/s. Streaming to slot
+1 has to keep up with the playback (2000 B/s), so it writes without response
+every 9 ms, except for every 128th and the last chunk. The original app wrote at
+least 14 ms apart in the same way for all uploads. Audio for slot 1 starts with
+its 32-byte header sent twice. The upload is over about when the toy has played
+everything.
 
-After a playback the toy reports `IDLE` late or never (it seems to go on
-silently), so the app stops it once the known length of the slot is over. An
-empty slot is reported like a message without an end, so the app cannot tell
-whether a slot it did not fill is empty.
+At the end of a message the toy stops and reports `IDLE`. If the blocks were not
+answered as described above it did so late or never, so the app also stops a
+slot once its known length is over. An empty slot is reported like a message
+without an end, so the app cannot tell whether a slot it did not fill is empty.
+
+Now and then the toy answers play commands (state `17`) but plays nothing, in
+any slot. Switching it off and on helps. This was seen after commands sent too
+early, see step 1.
 
 Slots: the upload byte is **one less** than the slot number used by
 `[8, 1, N]`. The app handles this conversion. How the original app used them:
@@ -375,11 +384,16 @@ Slots: the upload byte is **one less** than the slot number used by
 | 2 | 1 | messages and lullabies; **the paw plays this slot** |
 | 3-5 | 2-4 | game sounds, played by the app |
 
+The paws, as seen from the front: the red one on the left is the record paw
+(outside of the game mode it records to slot 1 while held), the blue one on the
+right is the play paw.
+
 Game mode: the paws no longer play or record; the toy reports a press as state
 `18` (record paw) or `19` (play paw) and the app decides what to play. The
 original app used it for games and for turning story pages, and turned it off
 after sending a message. The presses are also reported while the toy streams.
-In game mode a slot only plays after the loop reset of step 1 above.
+After a press a slot only plays once the loop was reset as in step 1 above. The
+app turns the game mode off when it connects, as the toy may still be in it.
 
 ## Credits
 
