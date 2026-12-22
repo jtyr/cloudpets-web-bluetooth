@@ -1,0 +1,392 @@
+{
+ "quizzes": [
+  {
+   "id": "capitals",
+   "icon": "🌍",
+   "title": "Capital cities",
+   "description": "Five questions about capital cities. Answer with the red or the blue paw.",
+   "rounds": 5,
+   "correct": "capitals/correct.au",
+   "wrong": "capitals/wrong.au",
+   "scores": [
+    "capitals/score-0.au",
+    "capitals/score-1.au",
+    "capitals/score-2.au",
+    "capitals/score-3.au",
+    "capitals/score-4.au",
+    "capitals/score-5.au"
+   ],
+   "questions": [
+    {
+     "file": "capitals/q01.au",
+     "answer": "play"
+    },
+    {
+     "file": "capitals/q02.au",
+     "answer": "record"
+    },
+    {
+     "file": "capitals/q03.au",
+     "answer": "record"
+    },
+    {
+     "file": "capitals/q04.au",
+     "answer": "record"
+    },
+    {
+     "file": "capitals/q05.au",
+     "answer": "play"
+    },
+    {
+     "file": "capitals/q06.au",
+     "answer": "record"
+    },
+    {
+     "file": "capitals/q07.au",
+     "answer": "record"
+    },
+    {
+     "file": "capitals/q08.au",
+     "answer": "record"
+    },
+    {
+     "file": "capitals/q09.au",
+     "answer": "play"
+    },
+    {
+     "file": "capitals/q10.au",
+     "answer": "record"
+    },
+    {
+     "file": "capitals/q11.au",
+     "answer": "record"
+    },
+    {
+     "file": "capitals/q12.au",
+     "answer": "record"
+    },
+    {
+     "file": "capitals/q13.au",
+     "answer": "play"
+    },
+    {
+     "file": "capitals/q14.au",
+     "answer": "play"
+    },
+    {
+     "file": "capitals/q15.au",
+     "answer": "play"
+    },
+    {
+     "file": "capitals/q16.au",
+     "answer": "play"
+    },
+    {
+     "file": "capitals/q17.au",
+     "answer": "play"
+    },
+    {
+     "file": "capitals/q18.au",
+     "answer": "record"
+    },
+    {
+     "file": "capitals/q19.au",
+     "answer": "play"
+    },
+    {
+     "file": "capitals/q20.au",
+     "answer": "play"
+    },
+    {
+     "file": "capitals/q21.au",
+     "answer": "record"
+    },
+    {
+     "file": "capitals/q22.au",
+     "answer": "record"
+    },
+    {
+     "file": "capitals/q23.au",
+     "answer": "play"
+    },
+    {
+     "file": "capitals/q24.au",
+     "answer": "play"
+    }
+   ],
+   "wrong_retry": "capitals/wrong-retry.au"
+  },
+  {
+   "id": "maths",
+   "icon": "🧮",
+   "title": "Maths",
+   "description": "Five questions with numbers up to ten. Answer with the red or the blue paw.",
+   "rounds": 5,
+   "correct": "maths/correct.au",
+   "wrong": "maths/wrong.au",
+   "scores": [
+    "maths/score-0.au",
+    "maths/score-1.au",
+    "maths/score-2.au",
+    "maths/score-3.au",
+    "maths/score-4.au",
+    "maths/score-5.au"
+   ],
+   "questions": [
+    {
+     "file": "maths/q01.au",
+     "answer": "record",
+     "topic": "addition"
+    },
+    {
+     "file": "maths/q02.au",
+     "answer": "play",
+     "topic": "addition"
+    },
+    {
+     "file": "maths/q03.au",
+     "answer": "record",
+     "topic": "addition"
+    },
+    {
+     "file": "maths/q04.au",
+     "answer": "play",
+     "topic": "addition"
+    },
+    {
+     "file": "maths/q05.au",
+     "answer": "play",
+     "topic": "addition"
+    },
+    {
+     "file": "maths/q06.au",
+     "answer": "record",
+     "topic": "addition"
+    },
+    {
+     "file": "maths/q07.au",
+     "answer": "record",
+     "topic": "addition"
+    },
+    {
+     "file": "maths/q08.au",
+     "answer": "play",
+     "topic": "addition"
+    },
+    {
+     "file": "maths/q09.au",
+     "answer": "record",
+     "topic": "addition"
+    },
+    {
+     "file": "maths/q10.au",
+     "answer": "play",
+     "topic": "addition"
+    },
+    {
+     "file": "maths/q11.au",
+     "answer": "record",
+     "topic": "addition"
+    },
+    {
+     "file": "maths/q12.au",
+     "answer": "play",
+     "topic": "addition"
+    },
+    {
+     "file": "maths/q13.au",
+     "answer": "play",
+     "topic": "addition"
+    },
+    {
+     "file": "maths/q14.au",
+     "answer": "record",
+     "topic": "addition"
+    },
+    {
+     "file": "maths/q15.au",
+     "answer": "record",
+     "topic": "addition"
+    },
+    {
+     "file": "maths/q16.au",
+     "answer": "play",
+     "topic": "addition"
+    },
+    {
+     "file": "maths/q17.au",
+     "answer": "record",
+     "topic": "addition"
+    },
+    {
+     "file": "maths/q18.au",
+     "answer": "play",
+     "topic": "addition"
+    },
+    {
+     "file": "maths/q19.au",
+     "answer": "play",
+     "topic": "addition"
+    },
+    {
+     "file": "maths/q20.au",
+     "answer": "record",
+     "topic": "addition"
+    },
+    {
+     "file": "maths/q21.au",
+     "answer": "play",
+     "topic": "addition"
+    },
+    {
+     "file": "maths/q22.au",
+     "answer": "record",
+     "topic": "addition"
+    },
+    {
+     "file": "maths/q23.au",
+     "answer": "record",
+     "topic": "addition"
+    },
+    {
+     "file": "maths/q24.au",
+     "answer": "play",
+     "topic": "addition"
+    },
+    {
+     "file": "maths/q25.au",
+     "answer": "play",
+     "topic": "subtraction"
+    },
+    {
+     "file": "maths/q26.au",
+     "answer": "record",
+     "topic": "subtraction"
+    },
+    {
+     "file": "maths/q27.au",
+     "answer": "record",
+     "topic": "subtraction"
+    },
+    {
+     "file": "maths/q28.au",
+     "answer": "play",
+     "topic": "subtraction"
+    },
+    {
+     "file": "maths/q29.au",
+     "answer": "play",
+     "topic": "subtraction"
+    },
+    {
+     "file": "maths/q30.au",
+     "answer": "record",
+     "topic": "subtraction"
+    },
+    {
+     "file": "maths/q31.au",
+     "answer": "record",
+     "topic": "subtraction"
+    },
+    {
+     "file": "maths/q32.au",
+     "answer": "play",
+     "topic": "subtraction"
+    },
+    {
+     "file": "maths/q33.au",
+     "answer": "record",
+     "topic": "subtraction"
+    },
+    {
+     "file": "maths/q34.au",
+     "answer": "play",
+     "topic": "subtraction"
+    },
+    {
+     "file": "maths/q35.au",
+     "answer": "play",
+     "topic": "subtraction"
+    },
+    {
+     "file": "maths/q36.au",
+     "answer": "record",
+     "topic": "subtraction"
+    },
+    {
+     "file": "maths/q37.au",
+     "answer": "play",
+     "topic": "subtraction"
+    },
+    {
+     "file": "maths/q38.au",
+     "answer": "record",
+     "topic": "subtraction"
+    },
+    {
+     "file": "maths/q39.au",
+     "answer": "record",
+     "topic": "subtraction"
+    },
+    {
+     "file": "maths/q40.au",
+     "answer": "play",
+     "topic": "subtraction"
+    },
+    {
+     "file": "maths/q41.au",
+     "answer": "play",
+     "topic": "subtraction"
+    },
+    {
+     "file": "maths/q42.au",
+     "answer": "record",
+     "topic": "subtraction"
+    },
+    {
+     "file": "maths/q43.au",
+     "answer": "record",
+     "topic": "subtraction"
+    },
+    {
+     "file": "maths/q44.au",
+     "answer": "play",
+     "topic": "subtraction"
+    },
+    {
+     "file": "maths/q45.au",
+     "answer": "play",
+     "topic": "subtraction"
+    },
+    {
+     "file": "maths/q46.au",
+     "answer": "record",
+     "topic": "subtraction"
+    },
+    {
+     "file": "maths/q47.au",
+     "answer": "play",
+     "topic": "subtraction"
+    },
+    {
+     "file": "maths/q48.au",
+     "answer": "record",
+     "topic": "subtraction"
+    }
+   ],
+   "topics": [
+    {
+     "id": "addition",
+     "label": "Addition",
+     "default": true
+    },
+    {
+     "id": "subtraction",
+     "label": "Subtraction",
+     "default": false
+    }
+   ],
+   "wrong_retry": "maths/wrong-retry.au"
+  }
+ ]
+}

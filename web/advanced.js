@@ -65,11 +65,14 @@ const Adv = (() => {
     const c = pet.connected, busy = pet.busy || pet.connecting;
     $('connbtn').textContent = c ? 'Disconnect' : pet.connecting ? 'Connecting…' : 'Connect';
     $('connbtn').disabled = pet.connecting;
-    $('uploadbtn').disabled = !(c && !busy && selected);
+    $('uploadbtn').disabled = $('streambtn').disabled = !(c && !busy && selected);
+    $('clearbtn').disabled = !(c && !busy) || $('slot').value === '1';   // slot 1 is for streaming
     $('saveupbtn').disabled = !(c && !busy && recBlob);
-    for (const id of ['playbtn', 'dlbtn', 'delbtn']) $(id).disabled = !selected;
+    for (const id of ['playbtn', 'renbtn', 'dlbtn', 'delbtn']) $(id).disabled = !selected;
     document.querySelectorAll('#advanced .needconn').forEach(b => { b.disabled = !c; });
-    // While the toy uploads or plays, only Stop stays usable.
+    // While the toy plays or records, only Stop stays usable; stopping during an upload
+    // makes the toy disconnect.
+    $('stopbtn').disabled = !c || pet.uploading;
     document.querySelectorAll('#advanced .needidle').forEach(b => {
       b.disabled = !c || busy;
       if (b.dataset.slot) b.setAttribute('aria-pressed', String(c && pet.playing === +b.dataset.slot));
@@ -92,9 +95,11 @@ const Adv = (() => {
     refresh();
   }
 
-  async function uploadBytes(bytes) {
-    try { await pet.upload(bytes, parseInt($('slot').value, 10)); }
-    catch (e) { /* already logged */ }
+  async function uploadBytes(bytes, label) {
+    try { await App.upload(bytes, parseInt($('slot').value, 10), label); }
+    catch (e) {
+      if (pet.connected && e.logged) log('Tip: keep the toy close and pause any Bluetooth headphones, then try again.', 'warn');
+    }
   }
 
   /* ---------- server files ---------- */
@@ -166,7 +171,7 @@ const Adv = (() => {
     try {
       const buf = await (await api(fileUrl(selected))).arrayBuffer();
       log('Sending ' + selected);
-      await uploadBytes(new Uint8Array(buf));
+      await uploadBytes(new Uint8Array(buf), selected.replace(/\.au$/, ''));
     } catch (e) { log('Could not fetch ' + selected + ': ' + e.message, 'err'); }
   }
 
@@ -176,6 +181,18 @@ const Adv = (() => {
     a.href = fileUrl(selected) + '?download=1';
     a.download = selected;
     a.click();
+  }
+
+  async function renameSelected() {
+    if (!selected) return;
+    const current = selected.replace(/\.au$/, '');
+    const name = prompt('New name for ' + selected, current);
+    if (!name || name.trim() === current) return;
+    try {
+      const info = await (await api(fileUrl(selected) + '?name=' + encodeURIComponent(name.trim()), { method: 'PATCH' })).json();
+      log('Renamed ' + selected + ' → ' + info.name, 'ok');
+      await loadFiles(info.name);
+    } catch (e) { log('Rename failed: ' + e.message, 'err'); }
   }
 
   async function deleteSelected() {
@@ -265,10 +282,77 @@ const Adv = (() => {
     } catch (e) { log('Save failed: ' + e.message, 'err'); }
   }
 
+  async function clearSlot() {
+    const slot = +$('slot').value;
+    if (!confirm(`Clear slot ${slot}? Its message is replaced by a voice saying "This slot is empty".`)) return;
+    try { await App.clearSlot(slot); }
+    catch (e) { log('Clearing failed: ' + (e.message || e), 'err'); }
+  }
+  // The toy plays slot 1 while it receives it.
+  async function streamSelected() {
+    if (!selected) return;
+    try {
+      const bytes = new Uint8Array(await (await api(fileUrl(selected))).arrayBuffer());
+      log('Streaming ' + selected);
+      pet.slotSeconds[1] = (bytes.length - 32) / 2000;
+      await pet.upload(bytes, 1, { stream: true });
+    } catch (e) { log('Streaming failed: ' + (e.message || e), 'err'); }
+  }
+
   /* ---------- toy ---------- */
-  function play(slot) { pet.play(slot).catch(e => log('Play failed: ' + e.message, 'err')); }
+  function play(slot) {
+    // In game mode the toy needs a reset before it plays (see playInGame).
+    const p = slot && pet.gameMode ? pet.playInGame(slot) : pet.play(slot);
+    p.catch(e => log('Play failed: ' + e.message, 'err'));
+  }
   function recordMic() { pet.recordMic().catch(e => log('Record failed: ' + e.message, 'err')); }
-  function setVolume(v) { pet.setVolume(v).catch(e => log('Volume failed: ' + e.message, 'err')); }
+  // The button shows a recording that is running; Stop ends it.
+  let micTimer = 0;
+  function renderMic() {
+    clearInterval(micTimer);
+    const b = $('micbtn'), t0 = Date.now();
+    b.classList.toggle('recording', pet.recording);
+    if (!pet.recording) { b.textContent = '● Toy mic → slot 1'; refresh(); return; }
+    const tick = () => {
+      const s = Math.floor((Date.now() - t0) / 1000);
+      b.textContent = `● Recording… ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    };
+    tick();
+    micTimer = setInterval(tick, 250);
+    refresh();
+  }
+  // The heart: the slider sets the blink speed, right away while it blinks.
+  const blinking = () => pet.connected && pet.ledMode !== 'on' && pet.ledMode !== 'off';
+  function heart(mode) {
+    pet.led(mode, mode === 'blink' ? +$('blink').value : undefined)
+      .catch(e => log('LED failed: ' + (e.message || e), 'err'));
+  }
+  function toggleBlink() { heart(blinking() ? 'off' : 'blink'); }
+  function setBlink() { if (blinking()) heart('blink'); }
+  function renderBlink() {
+    $('blinkbtn').setAttribute('aria-pressed', String(blinking()));
+    if (blinking()) { $('blink').value = pet.ledPeriod; $('blinkval').textContent = pet.ledPeriod; }
+  }
+  function toggleMode() { App.setGameMode(!pet.gameMode).catch(() => {}); }
+  // Slot buttons show what was last uploaded to each slot.
+  function renderSlots() {
+    document.querySelectorAll('#advanced [data-slot]').forEach(b => {
+      const n = b.dataset.slot, info = App.slots[n];
+      const label = info ? info.label : '';
+      b.replaceChildren(document.createTextNode('▶ ' + n));
+      if (label) {
+        const small = document.createElement('small');
+        small.className = 'slotlabel';
+        small.textContent = label;
+        b.appendChild(small);
+      }
+      b.title = info ? `${info.label} (${info.seconds} s)` : 'Slot ' + n;
+    });
+  }
+  function renderVolume() { $('volume').value = pet.volume; $('volval').textContent = String(pet.volume); }
+  function renderGameMode() {
+    $('modebtn').setAttribute('aria-pressed', String(pet.connected && pet.gameMode));
+  }
 
   /* ---------- wiring (the script is loaded after its markup) ---------- */
   App.logs.forEach(renderLogEntry);
@@ -279,18 +363,29 @@ const Adv = (() => {
   });
   pet.addEventListener('state', e => { $('state').textContent = e.detail.name; refresh(); });
   pet.addEventListener('playing', refresh);
-  pet.addEventListener('connected', () => { $('volume').value = 100; $('volval').textContent = '100'; refresh(); });
-  pet.addEventListener('disconnected', refresh);
+  pet.addEventListener('connected', refresh);
+  pet.addEventListener('disconnected', () => { renderGameMode(); refresh(); });
+  pet.addEventListener('recording', renderMic);
+  pet.addEventListener('volume', renderVolume);
+  pet.addEventListener('gamemode', renderGameMode);
+  App.events.addEventListener('slots', renderSlots);
   pet.addEventListener('connecting', refresh);
-  pet.addEventListener('upload', e => { show('prog', e.detail.active); refresh(); });
-  pet.addEventListener('progress', e => { $('prog').max = e.detail.total; $('prog').value = e.detail.done; });
+  pet.addEventListener('upload', e => { show('progbox', e.detail.active); refresh(); });
+  pet.addEventListener('progress', e => {
+    $('prog').max = e.detail.total;
+    $('prog').value = e.detail.done;
+    $('progtext').textContent = App.progressText(e.detail);
+  });
   bindHeartToggles($('heart'), pet);
+  for (const ev of ['connected', 'disconnected', 'led']) pet.addEventListener(ev, renderBlink);
   initLogResize();
+  renderVolume();
+  renderSlots();
   refresh();
 
   return {
-    toggleConnect, playSelected, uploadSelected, downloadSelected, deleteSelected, addFile,
-    toggleRecord, saveRecording, discardRecording, play, recordMic, setVolume, clearLog,
+    toggleConnect, playSelected, uploadSelected, streamSelected, clearSlot, refresh, renameSelected, downloadSelected, deleteSelected, addFile,
+    toggleRecord, saveRecording, discardRecording, play, recordMic, toggleBlink, setBlink, toggleMode, clearLog,
     pickFile: () => $('file').click(),
   };
 })();

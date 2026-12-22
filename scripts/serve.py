@@ -11,10 +11,20 @@ provides a small API:
   GET    /api/files               -> JSON list of stored messages
   POST   /api/files?name=NAME     -> store a message; the body is either a
                                      CloudPets .au (stored as is) or any audio
-                                     ffmpeg can read (encoded first)
+                                     ffmpeg can read (encoded first);
+                                     a taken name gets a suffix, or with
+                                     &replace=1 its message is replaced
   GET    /api/files/NAME          -> the .au bytes (?download=1 to save it)
   GET    /api/files/NAME?format=wav  -> decoded WAV for playback in a browser
+  PATCH  /api/files/NAME?name=NEW -> rename a stored message (JSON info back)
+  GET    /api/slots               -> JSON {"1".."5": {label, seconds, time} | null}:
+                                     what was last uploaded to each toy slot
+  PUT    /api/slots/N?label=TEXT  -> remember slot N; the body is the .au data
+  GET    /api/slots/N             -> the .au data last uploaded to slot N
+  DELETE /api/slots/N             -> forget slot N
   DELETE /api/files/NAME          -> delete a stored message
+  POST   /api/log                 -> body = log lines of the page, printed
+                                     to the server log (for debugging)
 
 Configuration via environment variables:
   CP_PORT        listen port              (default 1234, or argv[1])
@@ -41,6 +51,7 @@ import ssl
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import urllib.parse
 
@@ -64,6 +75,10 @@ CERT_DIR = os.environ.get("CP_CERT_DIR", os.path.join(REPO, ".certs"))
 CERT_SAN = os.environ.get("CP_CERT_SAN", "DNS:localhost")
 MAX_SEC = int(os.environ.get("CP_MAX_SEC", "40"))
 MAX_UPLOAD = int(os.environ.get("CP_MAX_UPLOAD", "20")) * 1024 * 1024
+# Log lines the page sends to POST /api/log (printed to the server log).
+CLIENT_LOG_MAX = 64 * 1024
+CLIENT_LOG_LINES = 200
+CONTROL_CHARS = re.compile(r"[\x00-\x1f\x7f]")
 CERT = os.path.join(CERT_DIR, "cert.pem")
 KEY = os.path.join(CERT_DIR, "key.pem")
 SAN_FILE = os.path.join(CERT_DIR, "san.txt")
@@ -224,13 +239,94 @@ def file_info(name: str) -> dict:
     }
 
 
+# ---- slot map: a copy of what was last uploaded to each toy slot, so the
+# page knows how long each slot plays and can put messages back after a game.
+SLOTS = range(1, 6)
+SLOT_DIR = os.path.join(DATA, ".slots")
+SLOT_META = os.path.join(SLOT_DIR, "slots.json")
+slot_lock = threading.Lock()
+
+
+def slot_number(raw: str) -> int:
+    if raw.isdigit() and int(raw) in SLOTS:
+        return int(raw)
+    raise HttpError(404, "no such slot")
+
+
+def read_slots() -> dict:
+    try:
+        with open(SLOT_META) as f:
+            meta = json.load(f)
+    except (OSError, ValueError):
+        meta = {}
+    return {str(n): meta.get(str(n)) for n in SLOTS}
+
+
+def write_slots(meta: dict) -> None:
+    os.makedirs(SLOT_DIR, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=SLOT_DIR, prefix=".meta-")
+    with os.fdopen(fd, "w") as f:
+        json.dump(meta, f)
+    os.replace(tmp, SLOT_META)
+
+
+def remember_slot(n: int, label: str, data: bytes) -> dict:
+    if not is_au(data):
+        raise HttpError(400, "not a CloudPets .au file")
+    entry = {
+        "label": CONTROL_CHARS.sub("", label)[:80] or f"slot {n}",
+        "seconds": round(max(len(data) - AU_HEADER, 0) / AU_BYTES_PER_SEC, 1),
+        "time": int(time.time()),
+    }
+    with slot_lock:
+        os.makedirs(SLOT_DIR, exist_ok=True)
+        fd, tmp = tempfile.mkstemp(dir=SLOT_DIR, prefix=".upload-")
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+        os.replace(tmp, os.path.join(SLOT_DIR, f"{n}.au"))
+        meta = read_slots()
+        meta[str(n)] = entry
+        write_slots(meta)
+    return entry
+
+
+def forget_slot(n: int) -> None:
+    with slot_lock:
+        meta = read_slots()
+        meta[str(n)] = None
+        write_slots(meta)
+        path = os.path.join(SLOT_DIR, f"{n}.au")
+        if os.path.exists(path):
+            os.unlink(path)
+
+
 def list_files() -> list:
     names = [f for f in os.listdir(DATA) if f.endswith(".au") and clean_name(f) == f]
     return sorted((file_info(n) for n in names), key=lambda i: i["mtime"], reverse=True)
 
 
-def store_file(name: str, data: bytes) -> dict:
-    name = unique_name(name)
+def rename_file(old: str, raw_new: str) -> dict:
+    """Rename a stored message; a taken name gets a numeric suffix."""
+    src = stored_path(old)
+    new = clean_name(raw_new)
+    if not new:
+        raise HttpError(400, "invalid name")
+    if new == old:
+        return file_info(old)
+    while True:
+        target = unique_name(new)
+        try:
+            os.link(src, os.path.join(DATA, target))  # fails if it exists: no overwrite
+            break
+        except FileExistsError:
+            continue
+    os.unlink(src)
+    return file_info(target)
+
+
+def store_file(name: str, data: bytes, replace: bool = False) -> dict:
+    if not replace:
+        name = unique_name(name)
     fd, tmp = tempfile.mkstemp(dir=DATA, prefix=".upload-")
     try:
         with os.fdopen(fd, "wb") as f:
@@ -303,12 +399,35 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def do_DELETE(self):
         self._dispatch(self._delete)
 
+    def do_PATCH(self):
+        self._dispatch(self._patch)
+
+    def do_PUT(self):
+        self._dispatch(self._put)
+
+    def _put(self):
+        path, query = self._route()
+        if not path.startswith("/api/slots/"):
+            raise HttpError(404, "not found")
+        n = slot_number(path[len("/api/slots/") :])
+        self._json(200, remember_slot(n, query.get("label", [""])[0], self._body()))
+
     def _get(self):
         path, query = self._route()
         if path == "/healthz":
             self._send(200, b"ok")
         elif path == "/api/files":
             self._json(200, list_files())
+        elif path == "/api/slots":
+            self._json(200, read_slots())
+        elif path.startswith("/api/slots/"):
+            fpath = os.path.join(
+                SLOT_DIR, f"{slot_number(path[len('/api/slots/') :])}.au"
+            )
+            if not os.path.exists(fpath):
+                raise HttpError(404, "nothing remembered for this slot")
+            with open(fpath, "rb") as f:
+                self._send(200, f.read(), "application/octet-stream")
         elif path.startswith("/api/files/"):
             name = self._api_file_name(path)
             fpath = stored_path(name)
@@ -338,12 +457,38 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 "recording-%Y%m%d-%H%M%S.au"
             )
             data = raw if is_au(raw) else encode_audio(raw)
-            self._json(201, store_file(name, data))
+            replace = query.get("replace", [""])[0] == "1"
+            self._json(201, store_file(name, data, replace))
+        elif path == "/api/log":
+            self._client_log()
         else:
             raise HttpError(404, "not found")
 
+    def _client_log(self):
+        """Print the page's log lines so they show up in the server log."""
+        raw = self._body()
+        if len(raw) > CLIENT_LOG_MAX:
+            raise HttpError(413, "log batch too large")
+        for line in raw.decode("utf-8", "replace").splitlines()[:CLIENT_LOG_LINES]:
+            line = CONTROL_CHARS.sub("", line)[:500]
+            if line:
+                sys.stderr.write(f"{self.address_string()} [page] {line}\n")
+        self._send(204)
+
+    def _patch(self):
+        path, query = self._route()
+        if not path.startswith("/api/files/"):
+            raise HttpError(404, "not found")
+        self._json(
+            200, rename_file(self._api_file_name(path), query.get("name", [""])[0])
+        )
+
     def _delete(self):
         path, _ = self._route()
+        if path.startswith("/api/slots/"):
+            forget_slot(slot_number(path[len("/api/slots/") :]))
+            self._send(204)
+            return
         if not path.startswith("/api/files/"):
             raise HttpError(404, "not found")
         os.unlink(stored_path(self._api_file_name(path)))
@@ -355,7 +500,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         super().end_headers()
 
     def log_message(self, fmt, *args):
-        if self.path == "/healthz":
+        if self.path in ("/healthz", "/api/log"):
             return
         sys.stderr.write(f"{self.address_string()} - {fmt % args}\n")
 

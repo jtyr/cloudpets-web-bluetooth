@@ -65,6 +65,13 @@ tasks:
     cmds:
       - python3 scripts/serve.py {{ .HOST_PORT }}
 
+  games:
+    desc: Speak the quiz texts with ElevenLabs into web/games (needs ELEVENLABS_API_KEY)
+    deps:
+      - encoder
+    cmds:
+      - python3 scripts/build_games.py {{ .CLI_ARGS }} games/*.json
+
   pre-commit:
     desc: Run all pre-commit hooks on all files
     cmds:

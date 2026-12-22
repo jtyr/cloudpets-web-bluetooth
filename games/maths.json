@@ -1,0 +1,271 @@
+{
+  "title": "Maths",
+  "icon": "🧮",
+  "description": "Five questions with numbers up to ten. Answer with the red or the blue paw.",
+  "rounds": 5,
+  "correct": "Yes! That's right. Well done!",
+  "wrong": "Oh no, that's not right.",
+  "wrong_retry": "Oh no, that's not right. Try again!",
+  "scores": [
+    "You got none right this time. Let's play again!",
+    "You got one right. Good try!",
+    "You got two right. Well done!",
+    "You got three right. Great job!",
+    "You got four right. Fantastic!",
+    "You got all five right! You are a superstar!"
+  ],
+  "topics": [
+    {
+      "id": "addition",
+      "label": "Addition",
+      "default": true
+    },
+    {
+      "id": "subtraction",
+      "label": "Subtraction",
+      "default": false
+    }
+  ],
+  "questions": [
+    {
+      "text": "What is one plus one? Red paw, two. Blue paw, three.",
+      "answer": "red",
+      "topic": "addition"
+    },
+    {
+      "text": "What is one plus two? Red paw, four. Blue paw, three.",
+      "answer": "blue",
+      "topic": "addition"
+    },
+    {
+      "text": "What is two plus two? Red paw, four. Blue paw, five.",
+      "answer": "red",
+      "topic": "addition"
+    },
+    {
+      "text": "What is three plus one? Red paw, five. Blue paw, four.",
+      "answer": "blue",
+      "topic": "addition"
+    },
+    {
+      "text": "What is two plus three? Red paw, six. Blue paw, five.",
+      "answer": "blue",
+      "topic": "addition"
+    },
+    {
+      "text": "What is four plus one? Red paw, five. Blue paw, six.",
+      "answer": "red",
+      "topic": "addition"
+    },
+    {
+      "text": "What is three plus three? Red paw, six. Blue paw, five.",
+      "answer": "red",
+      "topic": "addition"
+    },
+    {
+      "text": "What is four plus two? Red paw, seven. Blue paw, six.",
+      "answer": "blue",
+      "topic": "addition"
+    },
+    {
+      "text": "What is five plus one? Red paw, six. Blue paw, seven.",
+      "answer": "red",
+      "topic": "addition"
+    },
+    {
+      "text": "What is three plus four? Red paw, eight. Blue paw, seven.",
+      "answer": "blue",
+      "topic": "addition"
+    },
+    {
+      "text": "What is five plus two? Red paw, seven. Blue paw, six.",
+      "answer": "red",
+      "topic": "addition"
+    },
+    {
+      "text": "What is six plus one? Red paw, eight. Blue paw, seven.",
+      "answer": "blue",
+      "topic": "addition"
+    },
+    {
+      "text": "What is four plus four? Red paw, nine. Blue paw, eight.",
+      "answer": "blue",
+      "topic": "addition"
+    },
+    {
+      "text": "What is five plus three? Red paw, eight. Blue paw, seven.",
+      "answer": "red",
+      "topic": "addition"
+    },
+    {
+      "text": "What is six plus two? Red paw, eight. Blue paw, nine.",
+      "answer": "red",
+      "topic": "addition"
+    },
+    {
+      "text": "What is seven plus one? Red paw, six. Blue paw, eight.",
+      "answer": "blue",
+      "topic": "addition"
+    },
+    {
+      "text": "What is four plus five? Red paw, nine. Blue paw, eight.",
+      "answer": "red",
+      "topic": "addition"
+    },
+    {
+      "text": "What is six plus three? Red paw, ten. Blue paw, nine.",
+      "answer": "blue",
+      "topic": "addition"
+    },
+    {
+      "text": "What is seven plus two? Red paw, eight. Blue paw, nine.",
+      "answer": "blue",
+      "topic": "addition"
+    },
+    {
+      "text": "What is eight plus one? Red paw, nine. Blue paw, ten.",
+      "answer": "red",
+      "topic": "addition"
+    },
+    {
+      "text": "What is five plus five? Red paw, nine. Blue paw, ten.",
+      "answer": "blue",
+      "topic": "addition"
+    },
+    {
+      "text": "What is six plus four? Red paw, ten. Blue paw, nine.",
+      "answer": "red",
+      "topic": "addition"
+    },
+    {
+      "text": "What is seven plus three? Red paw, ten. Blue paw, eight.",
+      "answer": "red",
+      "topic": "addition"
+    },
+    {
+      "text": "What is eight plus two? Red paw, nine. Blue paw, ten.",
+      "answer": "blue",
+      "topic": "addition"
+    },
+    {
+      "text": "What is two minus one? Red paw, two. Blue paw, one.",
+      "answer": "blue",
+      "topic": "subtraction"
+    },
+    {
+      "text": "What is three minus one? Red paw, two. Blue paw, one.",
+      "answer": "red",
+      "topic": "subtraction"
+    },
+    {
+      "text": "What is three minus two? Red paw, one. Blue paw, two.",
+      "answer": "red",
+      "topic": "subtraction"
+    },
+    {
+      "text": "What is four minus one? Red paw, two. Blue paw, three.",
+      "answer": "blue",
+      "topic": "subtraction"
+    },
+    {
+      "text": "What is four minus two? Red paw, three. Blue paw, two.",
+      "answer": "blue",
+      "topic": "subtraction"
+    },
+    {
+      "text": "What is four minus three? Red paw, one. Blue paw, two.",
+      "answer": "red",
+      "topic": "subtraction"
+    },
+    {
+      "text": "What is five minus one? Red paw, four. Blue paw, three.",
+      "answer": "red",
+      "topic": "subtraction"
+    },
+    {
+      "text": "What is five minus two? Red paw, four. Blue paw, three.",
+      "answer": "blue",
+      "topic": "subtraction"
+    },
+    {
+      "text": "What is five minus three? Red paw, two. Blue paw, one.",
+      "answer": "red",
+      "topic": "subtraction"
+    },
+    {
+      "text": "What is five minus four? Red paw, two. Blue paw, one.",
+      "answer": "blue",
+      "topic": "subtraction"
+    },
+    {
+      "text": "What is six minus one? Red paw, four. Blue paw, five.",
+      "answer": "blue",
+      "topic": "subtraction"
+    },
+    {
+      "text": "What is six minus two? Red paw, four. Blue paw, five.",
+      "answer": "red",
+      "topic": "subtraction"
+    },
+    {
+      "text": "What is six minus three? Red paw, two. Blue paw, three.",
+      "answer": "blue",
+      "topic": "subtraction"
+    },
+    {
+      "text": "What is six minus four? Red paw, two. Blue paw, three.",
+      "answer": "red",
+      "topic": "subtraction"
+    },
+    {
+      "text": "What is seven minus two? Red paw, five. Blue paw, six.",
+      "answer": "red",
+      "topic": "subtraction"
+    },
+    {
+      "text": "What is seven minus three? Red paw, five. Blue paw, four.",
+      "answer": "blue",
+      "topic": "subtraction"
+    },
+    {
+      "text": "What is seven minus five? Red paw, three. Blue paw, two.",
+      "answer": "blue",
+      "topic": "subtraction"
+    },
+    {
+      "text": "What is eight minus two? Red paw, six. Blue paw, five.",
+      "answer": "red",
+      "topic": "subtraction"
+    },
+    {
+      "text": "What is eight minus four? Red paw, four. Blue paw, three.",
+      "answer": "red",
+      "topic": "subtraction"
+    },
+    {
+      "text": "What is eight minus five? Red paw, four. Blue paw, three.",
+      "answer": "blue",
+      "topic": "subtraction"
+    },
+    {
+      "text": "What is nine minus three? Red paw, seven. Blue paw, six.",
+      "answer": "blue",
+      "topic": "subtraction"
+    },
+    {
+      "text": "What is nine minus four? Red paw, five. Blue paw, six.",
+      "answer": "red",
+      "topic": "subtraction"
+    },
+    {
+      "text": "What is ten minus three? Red paw, eight. Blue paw, seven.",
+      "answer": "blue",
+      "topic": "subtraction"
+    },
+    {
+      "text": "What is ten minus five? Red paw, five. Blue paw, four.",
+      "answer": "red",
+      "topic": "subtraction"
+    }
+  ]
+}
