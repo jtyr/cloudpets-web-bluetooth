@@ -77,8 +77,8 @@ const COMMAND_GAP_MS = 250;
 const BUFFER_PRIME_TIMEOUT_MS = 5000;
 // After a play command in game mode: how long to wait for PLAYBACK.
 const GAME_PLAY_START_MS = 1500;
-// Slots 3 to 5 hold about 8 s; longer audio plays scrambled there.
-const SMALL_SLOT_MAX_BYTES = 32 + 8 * 2000;
+// The longest message a slot holds.
+const SLOT_MAX_SECONDS = 40;
 // The paw plays this slot (outside game mode).
 const PAW_SLOT = 2;
 // A state change this soon after one of our commands is caused by it.
@@ -88,7 +88,7 @@ const AUTO_STOP_EXTRA_MS = 800;
 // After a play command: give up waiting for PLAYBACK (e.g. an empty slot)
 // after this long, and never consider the toy busy for longer than the max.
 const PLAY_START_TIMEOUT_MS = 2500;
-const PLAY_MAX_MS = 60000;
+const PLAY_MAX_MS = 70000;
 // The toy does not report a recording started from here, nor does it end one:
 // a forgotten recording is stopped after this long.
 const RECORD_MAX_MS = 40000;
@@ -302,10 +302,6 @@ class CloudPet extends EventTarget {
     if (!this.connected) return Promise.reject(new Error('not connected'));
     if (this._up) return Promise.reject(new Error('an upload is already in progress'));
     if (this.busy) return Promise.reject(new Error('the toy is playing or recording; stop it first'));
-    if (playSlot >= 3 && bytes.length > SMALL_SLOT_MAX_BYTES) {
-      const sec = ((bytes.length - 32) / 2000).toFixed(1);
-      return Promise.reject(new Error(`${sec} s is too long for slot ${playSlot} (it holds about 8 s); use slot 2 for longer messages`));
-    }
     if (!(bytes[0] === 0x41 && bytes[1] === 0x55)) {
       this._log('Warning: no CloudPets "AU" header, uploading anyway', 'warn');
     }
@@ -507,7 +503,7 @@ class CloudPet extends EventTarget {
     this._up = null;
     clearTimeout(up.timer);
     this._emit('upload', { active: false });
-    if (err) { this._log('Upload failed: ' + (err.message || err), 'err'); up.reject(err); }
+    if (err) { this._log('Upload failed: ' + (err.message || err), 'err'); err.logged = true; up.reject(err); }
     else up.resolve();
   }
 
@@ -535,15 +531,17 @@ class CloudPet extends EventTarget {
       this._playTimers.push(
         setTimeout(() => { if (!this._playSeen) this._setPlaying(0); }, PLAY_START_TIMEOUT_MS),
         setTimeout(() => this._setPlaying(0), PLAY_MAX_MS));
-      const sec = this.slotSeconds[slot];
-      if (sec) this._playTimers.push(setTimeout(() => this._autoStop(slot), sec * 1000 + AUTO_STOP_EXTRA_MS));
+      // An empty slot plays (silently) without an end, so a slot with unknown
+      // content is stopped after the longest it can hold.
+      const sec = this.slotSeconds[slot] || SLOT_MAX_SECONDS;
+      this._playTimers.push(setTimeout(() => this._autoStop(slot), sec * 1000 + AUTO_STOP_EXTRA_MS));
     }
     if (changed || slot) this._emit('playing', { slot });
     if (!slot && changed && quiet) this._log('playback finished');
   }
   async _autoStop(slot) {
     if (this.playing !== slot || !this.connected) return;
-    this._log(`slot ${slot} message is over (${this.slotSeconds[slot]} s): stopping the toy`);
+    this._log(`slot ${slot} message is over (${this.slotSeconds[slot] || 'at most ' + SLOT_MAX_SECONDS} s): stopping the toy`);
     this._setPlaying(0);
     await this._stop().catch(() => {});   // fails when disconnected
   }

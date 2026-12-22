@@ -75,6 +75,7 @@
     flex: 1; width: 100%; display: flex; flex-direction: column;
     align-items: center; justify-content: center; gap: 14px;
   }
+  #simple #s-games { justify-content: flex-start; }   /* nothing moves when the list gets shorter */
   #simple .step { display: flex; flex-direction: column; align-items: center; gap: 14px; }
   #simple button {
     font-family: inherit; border: none; border-radius: 999px; cursor: pointer;
@@ -293,9 +294,8 @@
   <main id="s-games" class="hidden">
     <div id="s-gamestatus" class="gamestatus"></div>
     <button id="s-gconnect" class="big connect" onclick="Simple.connect()">Tap to connect to your toy</button>
-    <!-- Takes the space of the button below it on the Messages screen, so that
-         the connect button is at the same spot on both. -->
-    <button id="s-gspace" class="ghost" style="visibility:hidden" disabled aria-hidden="true">🎤 Record now, send later</button>
+    <!-- Only to measure where the connect button is on the Messages screen. -->
+    <button id="s-gspace" class="ghost hidden" style="visibility:hidden" disabled aria-hidden="true">🎤 Record now, send later</button>
     <div id="s-paws" class="paws hidden">
       <div id="s-paw-record" class="paw red" role="img" aria-label="Red paw"><svg viewBox="0 0 64 64" aria-hidden="true"><ellipse cx="32" cy="42" rx="17" ry="14"/><ellipse cx="10" cy="28" rx="6" ry="8"/><ellipse cx="23" cy="14" rx="6.5" ry="9"/><ellipse cx="41" cy="14" rx="6.5" ry="9"/><ellipse cx="54" cy="28" rx="6" ry="8"/></svg></div>
       <div id="s-paw-play" class="paw blue" role="img" aria-label="Blue paw"><svg viewBox="0 0 64 64" aria-hidden="true"><ellipse cx="32" cy="42" rx="17" ry="14"/><ellipse cx="10" cy="28" rx="6" ry="8"/><ellipse cx="23" cy="14" rx="6.5" ry="9"/><ellipse cx="41" cy="14" rx="6.5" ry="9"/><ellipse cx="54" cy="28" rx="6" ry="8"/></svg></div>
@@ -355,7 +355,7 @@
         </div>
         <div class="uploadrow">
           <label>Slot
-            <select id="a-slot">
+            <select id="a-slot" onchange="Adv.refresh()">
               <option value="1">1</option>
               <option value="2" selected>2</option>
               <option value="3">3</option>
@@ -365,6 +365,7 @@
           </label>
           <button id="a-uploadbtn" class="primary" onclick="Adv.uploadSelected()" disabled>⬆ Upload to toy</button>
           <button id="a-streambtn" onclick="Adv.streamSelected()" disabled title="Play the message on the toy while it is sent (uses slot 1)">📡 Stream</button>
+          <button id="a-clearbtn" onclick="Adv.clearSlot()" disabled title="Empty the chosen slot (2 to 5) of the toy">🧹 Clear slot</button>
         </div>
         <progress id="a-prog" class="hidden" value="0" max="100"></progress>
       </div>

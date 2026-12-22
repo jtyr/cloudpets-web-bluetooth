@@ -39,7 +39,8 @@ to the toy over Bluetooth.
   leaves the messages alone.
 - Uploads answer the toy's data requests like the original app did, retry
   failed writes and reconnect when the toy drops the connection.
-- The advanced view shows what was last uploaded to each slot.
+- The advanced view shows what was last uploaded to each slot and can clear a
+  slot: it then says that it is empty.
 - The volume is remembered between visits and shared by both views.
 - Switching between the views keeps the toy connected and both share the log.
 - Colours follow the phone's light/dark setting.
@@ -235,10 +236,11 @@ of the toy copes badly with dropped slots. If uploads fail, pause the music or
 disconnect the headphones; playing slots and the heart light usually work either
 way.
 
-Limits: 5 slots, about 40 seconds in slot 2 but only about 8 seconds in slots 3
-to 5 (longer audio plays scrambled there, so the app refuses it). The audio is a
-constant 16 kbit/s (about 2 KB/s) and an upload runs at up to about 770 B/s, so
-it takes a bit under three times the length of the message.
+Limits: 5 slots and 40 seconds per message by default (`CP_MAX_SEC`). A message
+of 60 seconds played fine from slot 5; whether one that long spills over into
+the next slot was not tested for the others. The audio is a constant 16 kbit/s
+(about 2 KB/s) and an upload runs at up to about 780 B/s, so it takes a bit
+under three times the length of the message.
 
 ## Technical reference
 
@@ -351,7 +353,9 @@ response every 9 ms, except for every 128th and the last chunk. The original
 app wrote at least 14 ms apart in the same way for all uploads.
 
 After a playback the toy reports `IDLE` late or never (it seems to go on
-silently), so the app stops it once the known length of the slot is over.
+silently), so the app stops it once the known length of the slot is over. An
+empty slot is reported like a message without an end, so the app cannot tell
+whether a slot it did not fill is empty.
 
 Slots: the upload byte is **one less** than the slot number used by
 `[8, 1, N]`. The app handles this conversion. How the original app used them:
@@ -360,7 +364,7 @@ Slots: the upload byte is **one less** than the slot number used by
 | ------ | ------------- | ----- |
 | 1 | 0 | streaming (plays while uploading); the toy's microphone records here |
 | 2 | 1 | messages and lullabies; **the paw plays this slot** |
-| 3-5 | 2-4 | game sounds, played by the app; about 8 seconds each |
+| 3-5 | 2-4 | game sounds, played by the app |
 
 Game mode: the paws no longer play or record; the toy reports a press as state
 `18` (record paw) or `19` (play paw) and the app decides what to play. The

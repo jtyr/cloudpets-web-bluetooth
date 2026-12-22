@@ -146,6 +146,29 @@ def list_voices(key: str) -> int:
     return 0
 
 
+# Clips used outside of the quizzes, kept in <out>/common/.
+COMMON = {"empty": "This slot is empty."}
+
+
+def make_clip(sp, out_dir, rel, text, old, new, force) -> str:
+    """Speak a text into <out>/<rel>, unless that clip is up to date."""
+    full = os.path.join(out_dir, rel)
+    os.makedirs(os.path.dirname(full), exist_ok=True)
+    fp = sp.fingerprint(text)
+    if not force and old.get(rel) == fp and os.path.exists(full):
+        print(f"  {rel:24}   kept  {text}")
+    else:
+        seconds = sp.speak(text, full)
+        print(f"  {rel:24} {seconds:4.1f} s  {text}")
+        if seconds > MAX_SECONDS:
+            os.remove(full)
+            raise SystemExit(
+                f"{rel} is {seconds} s, over {MAX_SECONDS} s: shorten the text"
+            )
+    new[rel] = fp
+    return rel
+
+
 def build_quiz(sp, path, out_dir, old, new, force):
     qid = os.path.splitext(os.path.basename(path))[0]
     with open(path, encoding="utf-8") as f:
@@ -169,21 +192,7 @@ def build_quiz(sp, path, out_dir, old, new, force):
     os.makedirs(os.path.join(out_dir, qid), exist_ok=True)
 
     def clip(name: str, text: str) -> str:
-        rel = f"{qid}/{name}.au"
-        full = os.path.join(out_dir, rel)
-        fp = sp.fingerprint(text)
-        if not force and old.get(rel) == fp and os.path.exists(full):
-            print(f"  {rel:24}   kept  {text}")
-        else:
-            seconds = sp.speak(text, full)
-            print(f"  {rel:24} {seconds:4.1f} s  {text}")
-            if seconds > MAX_SECONDS:
-                os.remove(full)
-                raise SystemExit(
-                    f"{rel} is {seconds} s, over {MAX_SECONDS} s: shorten the text"
-                )
-        new[rel] = fp
-        return rel
+        return make_clip(sp, out_dir, f"{qid}/{name}.au", text, old, new, force)
 
     print(f"{qid}:")
     entry = {
@@ -247,6 +256,9 @@ def main() -> int:
     quizzes = [
         build_quiz(sp, p, args.out, old, new, args.force) for p in sorted(args.quizzes)
     ]
+    print("common:")
+    for name, text in COMMON.items():
+        make_clip(sp, args.out, f"common/{name}.au", text, old, new, args.force)
     with open(os.path.join(args.out, "index.json"), "w", encoding="utf-8") as f:
         json.dump({"quizzes": quizzes}, f, ensure_ascii=False, indent=1)
         f.write("\n")

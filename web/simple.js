@@ -97,25 +97,26 @@ const Simple = (() => {
     return box;
   }
 
-  function startGame(id) {
+  async function startGame(id) {
     window.scrollTo(0, 0);   // the list may have been scrolled
+    if (!pet.connected && !(await connect())) return;
     Games.start(id).catch(e => App.log(e.message, 'err'));
   }
 
   function renderGames() {
     const st = Games.status, busy = st.state === 'loading' || st.state === 'ending';
-    // Without a toy there is only the connect button. A game that is waiting
-    // for a dropped toy to come back stays on the screen.
+    // Without a toy the connect button is above the games. A game that is
+    // waiting for a dropped toy to come back stays on the screen.
     const ready = pet.connected || st.state !== 'idle';
-    for (const id of ['gconnect', 'gspace']) show(id, !ready);
+    show('gconnect', !ready);
     for (const id of ['gamestatus', 'gamenote']) show(id, ready);
     show('paws', st.state !== 'idle');
-    show('gamelist', ready);
     renderSay();
     const list = $('gamelist');
     list.replaceChildren();
     const anyStar = Games.list.some(g => stars.has(g.id));
-    show('starsonly', ready && st.state === 'idle' && anyStar);
+    show('starsonly', st.state === 'idle');
+    $('starsonly').disabled = !anyStar;
     $('starsonly').setAttribute('aria-pressed', String(onlyStars && anyStar));
     for (const g of listedGames()) {
       const active = st.id === g.id && st.state !== 'idle';
@@ -127,7 +128,7 @@ const Simple = (() => {
       const btn = document.createElement('button');
       btn.textContent = active ? 'Stop' : 'Play';
       btn.className = active ? 'stop' : '';
-      btn.disabled = !pet.connected || (busy && !active) || (st.id && !active && st.state !== 'idle') || st.state === 'ending';
+      btn.disabled = pet.connecting || (!pet.connected && active) || (busy && !active) || (st.id && !active && st.state !== 'idle') || st.state === 'ending';
       btn.onclick = () => (active ? Games.stop() : startGame(g.id));
       const ctl = document.createElement('div'); ctl.className = 'ctl';
       ctl.append(btn);
@@ -165,6 +166,26 @@ const Simple = (() => {
       note.textContent = 'Keep this page open while playing (the screen stays on).';
     }
     renderPaws();
+    placeConnect();
+  }
+
+  // Keep the connect button at the same spot as on the Messages screen, where
+  // it is centred together with the button below it: measure that layout with
+  // the list out of the way, then put the list below the button.
+  function placeConnect() {
+    const btn = $('gconnect'), main = $('games');
+    btn.style.marginTop = '';
+    if (screen !== 'games' || btn.classList.contains('hidden')) return;
+    const list = [$('starsonly'), $('gamelist')], was = list.map(el => el.style.display);
+    list.forEach(el => { el.style.display = 'none'; });
+    show('gspace', true);
+    main.style.justifyContent = 'center';
+    const y = () => btn.getBoundingClientRect().top + window.scrollY;
+    const top = y();
+    main.style.justifyContent = '';
+    show('gspace', false);
+    list.forEach((el, i) => { el.style.display = was[i]; });
+    btn.style.marginTop = Math.max(0, top - y()) + 'px';
   }
 
   /* ---------- the toy's paws ---------- */
@@ -361,11 +382,12 @@ const Simple = (() => {
 
   /* ---------- wiring (the script is loaded after its markup) ---------- */
   for (const ev of ['state', 'playing', 'upload', 'connecting']) pet.addEventListener(ev, refresh);
-  pet.addEventListener('connecting', e => { $('connect').disabled = $('gconnect').disabled = e.detail.active; });
+  pet.addEventListener('connecting', e => { $('connect').disabled = $('gconnect').disabled = e.detail.active; renderGames(); });
   pet.addEventListener('connected', onConnected);
   pet.addEventListener('disconnected', onDrop);
   for (const ev of ['connected', 'disconnected']) pet.addEventListener(ev, renderGames);
   App.events.addEventListener('game', renderGames);
+  window.addEventListener('resize', placeConnect);
   pet.addEventListener('paw', pawPressed);
   // Close the volume popup when tapping elsewhere.
   document.addEventListener('pointerdown', e => {

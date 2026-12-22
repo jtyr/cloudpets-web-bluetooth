@@ -66,6 +66,7 @@ const Adv = (() => {
     $('connbtn').textContent = c ? 'Disconnect' : pet.connecting ? 'Connecting…' : 'Connect';
     $('connbtn').disabled = pet.connecting;
     $('uploadbtn').disabled = $('streambtn').disabled = !(c && !busy && selected);
+    $('clearbtn').disabled = !(c && !busy) || $('slot').value === '1';   // slot 1 is for streaming
     $('saveupbtn').disabled = !(c && !busy && recBlob);
     for (const id of ['playbtn', 'renbtn', 'dlbtn', 'delbtn']) $(id).disabled = !selected;
     document.querySelectorAll('#advanced .needconn').forEach(b => { b.disabled = !c; });
@@ -97,7 +98,7 @@ const Adv = (() => {
   async function uploadBytes(bytes, label) {
     try { await App.upload(bytes, parseInt($('slot').value, 10), label); }
     catch (e) {
-      if (pet.connected) log('Tip: keep the toy close and pause any Bluetooth headphones, then try again.', 'warn');
+      if (pet.connected && e.logged) log('Tip: keep the toy close and pause any Bluetooth headphones, then try again.', 'warn');
     }
   }
 
@@ -281,6 +282,12 @@ const Adv = (() => {
     } catch (e) { log('Save failed: ' + e.message, 'err'); }
   }
 
+  async function clearSlot() {
+    const slot = +$('slot').value;
+    if (!confirm(`Clear slot ${slot}? Its message is replaced by a voice saying "This slot is empty".`)) return;
+    try { await App.clearSlot(slot); }
+    catch (e) { log('Clearing failed: ' + (e.message || e), 'err'); }
+  }
   // The toy plays slot 1 while it receives it.
   async function streamSelected() {
     if (!selected) return;
@@ -373,7 +380,7 @@ const Adv = (() => {
   refresh();
 
   return {
-    toggleConnect, playSelected, uploadSelected, streamSelected, renameSelected, downloadSelected, deleteSelected, addFile,
+    toggleConnect, playSelected, uploadSelected, streamSelected, clearSlot, refresh, renameSelected, downloadSelected, deleteSelected, addFile,
     toggleRecord, saveRecording, discardRecording, play, recordMic, toggleBlink, setBlink, toggleMode, clearLog,
     pickFile: () => $('file').click(),
   };

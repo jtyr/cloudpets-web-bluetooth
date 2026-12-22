@@ -88,6 +88,8 @@ const App = (() => {
     for (let attempt = 1; ; attempt++) {
       try { await pet.upload(bytes, slot); break; }
       catch (e) {
+        // Refused before it started (e.g. the toy is busy): say why.
+        if (!e.logged) log('Upload refused: ' + (e.message || e), 'err');
         if (pet.connected || !pet.device || attempt >= UPLOAD_ATTEMPTS) throw e;
         log('Reconnecting to try the upload again…', 'warn');
         await new Promise(r => setTimeout(r, 1000));
@@ -102,6 +104,15 @@ const App = (() => {
       const resp = await fetch(`api/slots/${slot}?label=${encodeURIComponent(label)}`, { method: 'PUT', body: bytes });
       if (resp.ok) slots[slot] = await resp.json();
     } catch (e) { log('Could not remember slot ' + slot + ': ' + (e.message || e), 'warn'); }
+  }
+
+  // "Empty" a slot. The toy reports a really empty slot like a message that
+  // never ends, so the slot gets a clip saying that it is empty instead.
+  async function clearSlot(slot) {
+    log(`Clearing slot ${slot}`);
+    const resp = await fetch('games/common/empty.au');
+    if (!resp.ok) throw new Error('could not fetch the clip');
+    await upload(new Uint8Array(await resp.arrayBuffer()), slot, 'empty');
   }
 
   /* ---------- game mode (used by the games) ---------- */
@@ -146,6 +157,6 @@ const App = (() => {
 
   return {
     pet, log, logs, events, view, start, setVolume, setGameMode,
-    upload, loadSlots, get slots() { return slots; },
+    upload, clearSlot, loadSlots, get slots() { return slots; },
   };
 })();
