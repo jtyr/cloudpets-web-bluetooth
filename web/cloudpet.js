@@ -24,6 +24,8 @@ const CLOUDPET_UUID = {
   led:        'aaddf75d-a95a-0000-0007-3ca499b74009',
   volume:     'aaddf75d-a95a-0000-0008-3ca499b74009',
 };
+// The characters, in the order of the number the original app stored in the toy.
+const CLOUDPET_ANIMALS = ['bear', 'cat', 'dog', 'bunny', 'unicorn'];
 const CLOUDPET_STATE = {
   IDLE: 1, AUDIO_UPLOAD: 3, PLAYBACK: 5, AUDIO_DOWNLOAD: 7, BUFFER_PRIME: 9,
   GAME_RECORD_PAW: 18, GAME_PLAY_PAW: 19,
@@ -111,6 +113,7 @@ class CloudPet extends EventTarget {
     this.ledPeriod = 500;      // of the last blinking, in ms
     this.ledMode = 'off';
     this.gameMode = false;
+    this.animal = null;              // see CLOUDPET_ANIMALS; null = not known
     this.volume = 100;
     this.uploadRate = UPLOAD_RATE;   // measured by the last upload
     // Length in seconds of what each slot holds, when known (set by the page).
@@ -192,6 +195,7 @@ class CloudPet extends EventTarget {
     this.chars.data_req.addEventListener('characteristicvaluechanged', ev => this._onDataReq(ev.target.value));
     await this.chars.data_req.startNotifications();
     try { this._onState(await this.chars.state.readValue(), true); } catch (e) { /* optional */ }
+    this.animal = await this._readAnimal();
     this.ledMode = 'off';
     this.gameMode = false;
     this.connected = true;
@@ -199,6 +203,19 @@ class CloudPet extends EventTarget {
     try { await this._write('cmd', [CMD_GAME_MODE, 0]); } catch (e) { /* older firmware */ }
     this._log('Connected ✓', 'ok');
     this._emit('connected');
+  }
+
+  // The original app wrote "<character, 2 hex digits>MM_dd_HH_mm_ss" when a toy
+  // was set up. A toy that never was has something else there.
+  async _readAnimal() {
+    try {
+      const v = await this.chars.config.readValue();
+      const id = new TextDecoder().decode(v).replace(/\0+$/, '');
+      const known = /^[0-9a-f]{2}\d{2}(_\d{2}){4}$/i.test(id);
+      const animal = (known && CLOUDPET_ANIMALS[parseInt(id.slice(0, 2), 16)]) || null;
+      this._log(`toy setup: ${JSON.stringify(id)} (${animal || 'animal not known'})`);
+      return animal;
+    } catch (e) { return null; }
   }
 
   disconnect() {

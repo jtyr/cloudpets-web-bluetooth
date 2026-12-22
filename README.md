@@ -337,8 +337,10 @@ original app blinked every 500 ms to announce a new message; this app uses
 1000 ms for the slow blink and 250 ms for the fast blink, and the advanced view
 any period from 100 to 3000 ms.
 `volume`: `[0, level]` (0-255; the original app mapped the phone's media
-volume onto the whole range). `config`: the setup string (model and setup
-date); the original app wrote it during setup.
+volume onto the whole range). `config`: the setup string `<AA>MM_dd_HH_mm_ss`
+(e.g. `0112_25_18_30_05`), written by the original app during setup: the
+character chosen by the user (`00` bear, `01` cat, `02` dog, `03` bunny, `04`
+unicorn) and the date. The simple view shows the picture of that animal.
 
 Upload sequence:
 

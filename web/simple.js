@@ -227,7 +227,21 @@ const Simple = (() => {
     }
   }
 
+  // The picture of the toy; the last one is remembered for the next visit.
+  const ANIMAL_KEY = 'cp-animal';
+  const ICONS = { bear: '🧸', cat: '🐱', dog: '🐶', bunny: '🐰', unicorn: '🦄' };
+  let animal = 'bear';
+  try { animal = localStorage.getItem(ANIMAL_KEY) || animal; } catch (e) { /* default */ }
+  function renderAnimal() {
+    const icon = ICONS[animal] || ICONS.bear;
+    $('teddy').textContent = icon;
+    $('sendbtn').textContent = 'Send to your toy ' + icon;
+  }
+
   function onConnected() {
+    animal = pet.animal || 'bear';
+    try { localStorage.setItem(ANIMAL_KEY, animal); } catch (e) { /* ignore */ }
+    renderAnimal();
     if (blob) { showStep('review'); return; }
     showStep('record');
     say('Tap the pink button and talk.');
@@ -311,7 +325,7 @@ const Simple = (() => {
     showStep(idleStep());
     say(message);
     $('teddy').textContent = '🥳';
-    setTimeout(() => { $('teddy').textContent = '🧸'; }, 4000);
+    setTimeout(renderAnimal, 4000);
   }
 
   /* ---------- send (encode on server, upload over BLE) ---------- */
@@ -414,6 +428,7 @@ const Simple = (() => {
   App.events.addEventListener('view', e => { if (e.detail.view !== 'simple') stopRecord(); });
   bindHeartToggles($('heart'), pet);
   renderVolume();
+  renderAnimal();
   renderGames();
   if (!CloudPet.available) say('Please open this page in Chrome 🙂');
   else lastSay = $('say').textContent;
