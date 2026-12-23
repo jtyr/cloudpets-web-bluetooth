@@ -198,6 +198,7 @@
   #advanced .uploadrow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
   #advanced .uploadrow label { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
   #advanced .uploadrow button { flex: 1 1 auto; }
+  #advanced .uploadrow .up { width: 1.2em; height: 1.2em; margin-right: 4px; vertical-align: -.22em; fill: #8dffb5; }
   #advanced .state { flex: 0 0 auto; }
   #advanced .review { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--border); }
   #advanced .slots { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
@@ -360,7 +361,10 @@
               <option value="5">5</option>
             </select>
           </label>
-          <button id="a-uploadbtn" class="primary" onclick="Adv.uploadSelected()" disabled>⬆ Upload to toy</button>
+          <button id="a-uploadbtn" class="primary" onclick="Adv.uploadSelected()" disabled>
+            <svg class="up" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 2.5 12H8v10h8V12h5.5z"/></svg>
+            Upload
+          </button>
           <button id="a-streambtn" onclick="Adv.streamSelected()" disabled title="Play the message on the toy while it is sent (uses slot 1)">📡 Stream</button>
           <button id="a-clearbtn" onclick="Adv.clearSlot()" disabled title="Empty the chosen slot (2 to 5) of the toy">🧹 Clear slot</button>
         </div>
