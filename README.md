@@ -63,7 +63,7 @@ docker run --detach --name cloudpets --restart unless-stopped \
     --env CP_CERT_SAN=IP:192.168.1.10 \
     --volume cloudpets-certs:/app/certs \
     --volume cloudpets-data:/app/data \
-    ghcr.io/jtyr/docker/cloudpets-web-bluetooth/cloudpets-web-bluetooth:latest
+    ghcr.io/jtyr/docker/cloudpets-web-bluetooth:latest
 ```
 
 Web Bluetooth only works on secure (HTTPS) pages, so the server generates a
@@ -94,7 +94,7 @@ cert-manager), turn off the built-in TLS and mount only the messages:
 ```bash
 docker run --publish 8080:8080 --env CP_TLS=0 \
     --volume cloudpets-data:/app/data \
-    ghcr.io/jtyr/docker/cloudpets-web-bluetooth/cloudpets-web-bluetooth:latest
+    ghcr.io/jtyr/docker/cloudpets-web-bluetooth:latest
 ```
 
 The image runs as UID `10001`; on Kubernetes set `fsGroup: 10001` so it can
