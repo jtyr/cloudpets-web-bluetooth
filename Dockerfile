@@ -33,6 +33,9 @@ RUN gcc -O2 -I g722_1/src cp_g7221.c g722_1/src/.libs/libg722_1.a -lm -o cp_g722
 # ---- runtime stage ----
 FROM debian:trixie-slim@sha256:353279db7fe205451ab3aaf24621c31ce51c344b72fc8a1e9e8003dc03833747
 
+LABEL org.opencontainers.image.description="Record and upload audio messages to CloudPets toys from a phone browser over Web Bluetooth" \
+      org.opencontainers.image.licenses="MIT"
+
 # openssl is only used when CP_TLS=1 (self-signed cert generation).
 RUN apt-get update && apt-get install -y --no-install-recommends \
         ffmpeg openssl python3 \

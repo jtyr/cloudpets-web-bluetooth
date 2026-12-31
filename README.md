@@ -83,6 +83,9 @@ Then on the phone:
 Image tags: `<major>.<minor>.<patch>` for each release, `<major>.<minor>` and
 `<major>` for the latest release of that line, and `latest`.
 
+The image is signed by [Cosign](https://docs.sigstore.dev/) and contains an
+SBOM.
+
 ## Behind a reverse proxy or on Kubernetes
 
 When TLS is terminated by a reverse proxy or an ingress (e.g. with
