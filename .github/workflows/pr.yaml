@@ -18,7 +18,7 @@ permissions:
 jobs:
   preCommit:
     name: Pre-commit
-    uses: jtyr/shared-workflows/.github/workflows/pre-commit.yaml@2b7d824c2013330473cf2ad743c5d020f36a95ee # 0.6.1
+    uses: jtyr/shared-workflows/.github/workflows/pre-commit.yaml@f493e12fba072bd28404bf903463a9cfe9179a04 # 0.8.0
 
   prTitle:
     name: PR title
@@ -33,7 +33,7 @@ jobs:
 
   dockerBuild:
     name: Docker build
-    uses: jtyr/shared-workflows/.github/workflows/docker-build.yaml@2b7d824c2013330473cf2ad743c5d020f36a95ee # 0.6.1
+    uses: jtyr/shared-workflows/.github/workflows/docker-build.yaml@f493e12fba072bd28404bf903463a9cfe9179a04 # 0.8.0
     with:
       path: .
       # The real version is calculated by the release
